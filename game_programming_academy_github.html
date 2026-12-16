@@ -4,10 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Game Programming Academy - Interactive</title>
+<link rel="icon" href="data:,">
 <script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <style>
 :root{--bg:#0b1220;--panel:#121e31;--panel2:#1a2a43;--text:#edf4ff;--muted:#a9bad1;--accent:#64c7ff;--green:#55d6a0;--border:#2b3d58}
 *{box-sizing:border-box}
@@ -49,53 +47,27 @@ textarea{width:100%;min-height:130px;resize:vertical;background:#07101d;color:#e
 .nav button:disabled{opacity:.35;cursor:not-allowed}
 .runner{background:#0a1727;border:1px solid var(--border);border-radius:13px;padding:16px;margin:16px 0}.runner textarea{min-height:230px;font: .9rem ui-monospace,monospace}.output{white-space:pre-wrap;background:#050b13;border:1px solid var(--border);border-radius:10px;padding:13px;min-height:72px;color:#b8f5d5;font: .9rem ui-monospace,monospace}.walk{background:#10263a;border:1px solid #25506b;border-radius:13px;padding:16px;margin:16px 0}.walk-line{background:#07101d;border:1px solid var(--border);border-radius:9px;padding:12px;min-height:48px;font: .9rem ui-monospace,monospace;white-space:pre-wrap}.walk-controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.walk-progress{color:var(--muted);font-size:.85rem;margin-top:8px}.welcome{background:linear-gradient(120deg,#17334e,#15243a);border:1px solid var(--border);border-radius:13px;padding:16px;margin:14px 0}
 .small{font-size:.85rem;color:var(--muted)}
-.account-bar{display:flex;gap:10px;align-items:center;justify-content:flex-end;flex-wrap:wrap;margin-top:14px}
-.account-card{max-width:1500px;margin:14px auto 0;padding:0 18px}
-.account-panel{background:#10263a;border:1px solid var(--border);border-radius:13px;padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;align-items:end}
-.account-panel[hidden]{display:none}
-.account-panel label{display:block;color:var(--muted);font-size:.82rem;margin-bottom:5px}
-.account-panel input{width:100%;padding:10px;border-radius:8px;border:1px solid var(--border);background:#07101d;color:var(--text)}
-.account-status{grid-column:1/-1;color:#b9e5ff;font-size:.88rem;white-space:pre-wrap}
-.account-help{grid-column:1/-1;background:#07101d;padding:12px;border-radius:9px;color:var(--muted);font-size:.84rem;line-height:1.5}
+.data-bar{display:flex;gap:10px;align-items:center;justify-content:flex-end;flex-wrap:wrap;margin-top:14px}
+.data-status{min-height:18px;max-width:1500px;margin:8px auto 0;padding:0 18px;color:#b9e5ff;font-size:.82rem;text-align:right}
+.header-copy{max-width:1500px;margin:0 auto}
 footer{text-align:center;color:var(--muted);padding:18px;font-size:.82rem}
 @media(max-width:800px){.shell{grid-template-columns:1fr}.sidebar{height:auto;position:static;max-height:300px}.main{min-height:unset}}
 </style>
 </head>
 <body>
 <header>
-  <h1>🎮 Game Programming Academy</h1>
-  <p>Learn to build 2D and 3D games with Python — one lesson at a time.</p>
-  <div class="account-bar">
-    <span id="signedInLabel" class="small">Not signed in · progress stays on this device</span>
-    <button class="action primary" id="accountToggle">👤 Create account / Sign in</button>
-    <button class="action" id="signOutBtn" hidden>Sign out</button>
-    <button class="action" id="exportDataBtn" type="button">⬇️ Export my data</button>
-    <button class="action" id="importDataBtn" type="button">⬆️ Import my data</button>
+  <div class="header-copy">
+    <h1>🎮 Game Programming Academy</h1>
+    <p>Learn to build 2D and 3D games with Python — one lesson at a time.</p>
+  </div>
+  <div class="data-bar">
+    <span class="small">Progress is saved automatically on this device</span>
+    <button class="action" id="exportDataBtn" type="button">⬇️ Export backup</button>
+    <button class="action" id="importDataBtn" type="button">⬆️ Import backup</button>
     <input id="importDataFile" type="file" accept="application/json,.json" hidden>
   </div>
-  <p class="small" style="max-width:1500px;margin:8px auto 0;padding:0 18px">Your progress saves automatically in this browser. Use Export to back it up or move it to another device, then Import it there.</p>
+  <div class="data-status" id="dataStatus" role="status" aria-live="polite"></div>
 </header>
-<section class="account-card">
-  <div class="account-panel" id="accountPanel" hidden>
-    <div><label for="accountName">Username (for new email accounts)</label><input id="accountName" autocomplete="nickname" placeholder="Your username"></div>
-    <div><label for="accountEmail">Email address</label><input id="accountEmail" type="email" autocomplete="email" placeholder="you@example.com"></div>
-    <div><label for="accountPassword">Password</label><input id="accountPassword" type="password" autocomplete="new-password" placeholder="At least 6 characters"></div>
-    <div class="actions" style="margin:0;align-self:end">
-      <button class="action primary" id="createAccountBtn">Create account</button>
-      <button class="action" id="emailSignInBtn">Sign in</button>
-      <button class="action" id="googleSignInBtn">🌐 Continue with Google</button>
-    </div>
-    <div class="account-status" id="accountStatus" role="status">Choose Google sign-in, or create/sign in with email and password.</div>
-    <div class="account-help"><strong>One-time setup needed for real accounts:</strong> this website uses Firebase Authentication and Cloud Firestore so accounts work across devices. In your Firebase project, enable Email/Password and Google under Authentication → Sign-in method, create a Firestore database with the owner-only security rules below, and paste your Firebase web app configuration into the <code>firebaseConfig</code> object near the bottom of this HTML file. Until that is configured, the account buttons will explain what is missing; your existing local lessons and progress continue to work. Never share your Firebase service-account private key.<br><br><strong>Firestore security rules:</strong> in Firebase Console → Firestore Database → Rules, use rules that only allow each signed-in user to access their own document:<pre style="white-space:pre-wrap;margin:8px 0;padding:10px;background:#101c2c;border-radius:8px;color:#d9edff">rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /users/{userId} {
-      allow read, write: if request.auth != null &amp;&amp; request.auth.uid == userId;
-    }
-  }
-}</pre></div>
-  </div>
-</section>
 <div class="shell">
   <aside class="sidebar">
     <h2>📚 Course lessons</h2>
@@ -320,7 +292,8 @@ $("search").addEventListener("input", e=>renderList(e.target.value.trim().toLowe
 $("prevBtn").onclick=()=>showLesson(current-1);
 $("nextBtn").onclick=()=>showLesson(current+1);
 $("completeBtn").onclick=()=>{
-  completed.add(current);
+  if(completed.has(current)) completed.delete(current);
+  else completed.add(current);
   localStorage.setItem("gpa_completed",JSON.stringify([...completed]));
   showLesson(current);
 };
@@ -338,8 +311,20 @@ $("notesBox").addEventListener("input",e=>{
 });
 $("copyBtn").onclick=async()=>{
   const text=$("codeBlock").textContent;
-  try { await navigator.clipboard.writeText(text); $("copyBtn").textContent="Copied!"; }
-  catch { $("copyBtn").textContent="Select code to copy"; }
+  try {
+    await navigator.clipboard.writeText(text);
+    $("copyBtn").textContent="Copied!";
+  } catch {
+    const temp=document.createElement("textarea");
+    temp.value=text;
+    temp.style.position="fixed";
+    temp.style.opacity="0";
+    document.body.appendChild(temp);
+    temp.select();
+    document.execCommand("copy");
+    temp.remove();
+    $("copyBtn").textContent="Copied!";
+  }
   setTimeout(()=>$("copyBtn").textContent="Copy code",1600);
 };
 $("downloadBtn").onclick=()=>{
@@ -478,7 +463,14 @@ $("walkStop").onclick=()=>{if('speechSynthesis' in window)speechSynthesis.cancel
 
 
 // Independent Python workspace: separate from the lesson editor and lesson progress.
-const freeStarter = "";
+const freeStarter = `name = "Game Creator"
+score = 0
+
+for level in range(1, 4):
+    score += level * 10
+    print(name, "completed level", level)
+
+print("Final score:", score)`;
 function showFreeRunner(){ $("courseWorkspace").hidden=true; $("freeRunnerWorkspace").hidden=false; $("openFreeRunner").textContent="⚡ Free Python Mode (open)"; }
 function showCourse(){ $("freeRunnerWorkspace").hidden=true; $("courseWorkspace").hidden=false; $("openFreeRunner").textContent="⚡ Run Python (Free Mode)"; }
 $("openFreeRunner").onclick=showFreeRunner;
@@ -506,6 +498,11 @@ $("freeApplyMovementBtn").onclick=()=>{
 };
 $("freeRunBtn").onclick=async()=>{
   const code=$("freeEditor").value;
+  if(/(^|\n)\s*(import|from)\s+(pygame|ursina)\b/.test(code)){
+    $("freeOutput").textContent="This code uses Pygame or Ursina, which need a desktop Python window. Download the code and run it with Python on your computer.";
+    $("freeRunnerStatus").textContent="Desktop game library detected.";
+    return;
+  }
   $("freeRunBtn").disabled=true; $("freeRunnerStatus").textContent="Starting Python…"; $("freeOutput").textContent="";
   try{
     const py=await getPyodide();
@@ -526,49 +523,19 @@ $("freeDownloadBtn").onclick=()=>{
 };
 
 
-// Firebase account system. Add your project's public web-app config below.
-// Firebase web config is designed to be public; secure data with the Firestore rules shown in the setup panel.
-const firebaseConfig = {
-  apiKey: "PASTE_YOUR_FIREBASE_API_KEY",
-  authDomain: "PASTE_YOUR_PROJECT_ID.firebaseapp.com",
-  projectId: "PASTE_YOUR_PROJECT_ID",
-  appId: "PASTE_YOUR_FIREBASE_APP_ID"
-};
-let firebaseReady = false, firebaseAuth = null, firebaseDb = null, signedInUser = null, cloudSaveTimer = null, hadSignedInUser = false;
-const accountKeys = ["gpa_completed", "gpa_notes", "gpa_answers", "gpa_free_code", "gpa_movement_code"];
-const accountStatus = (message) => { const el=document.getElementById("accountStatus"); if(el) el.textContent=message; };
-function firebaseConfigured(){return firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("PASTE_") && firebaseConfig.projectId && !firebaseConfig.projectId.startsWith("PASTE_") && firebaseConfig.appId && !firebaseConfig.appId.startsWith("PASTE_");}
-function localAccountData(){const data={}; for(const key of accountKeys){data[key]=localStorage.getItem(key);} return data;}
-function applyAccountData(data){if(!data)return; for(const key of accountKeys){if(Object.prototype.hasOwnProperty.call(data,key)){if(data[key]===null)localStorage.removeItem(key);else localStorage.setItem(key,data[key]);}}}
-async function saveAccountData(){if(!signedInUser || !firebaseDb)return; try{await firebaseDb.collection("users").doc(signedInUser.uid).set({username:signedInUser.displayName||signedInUser.email||"Player",email:signedInUser.email||"",data:localAccountData(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});}catch(e){accountStatus("Signed in, but cloud save failed: "+e.message);}}
-function scheduleCloudSave(){if(!signedInUser)return; clearTimeout(cloudSaveTimer); cloudSaveTimer=setTimeout(saveAccountData,700);}
-async function prepareForAccountSwitch(){if(signedInUser&&firebaseAuth){await saveAccountData();await firebaseAuth.signOut();}}
-function updateAccountUI(user){signedInUser=user||null;const label=document.getElementById("signedInLabel"),out=document.getElementById("signOutBtn"),toggle=document.getElementById("accountToggle");if(user){label.textContent="Signed in as "+(user.displayName||user.email);out.hidden=false;toggle.textContent="👤 Account";}else{label.textContent="Not signed in · progress stays on this device";out.hidden=true;toggle.textContent="👤 Create account / Sign in";}}
-function initializeFirebaseAccounts(){
-  if(!firebaseConfigured()){accountStatus("Account service is not connected yet. Add your Firebase web configuration in firebaseConfig to enable account creation and Google sign-in.");return;}
-  try{if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);firebaseAuth=firebase.auth();firebaseDb=firebase.firestore();firebaseReady=true;
-    firebaseAuth.onAuthStateChanged(async user=>{updateAccountUI(user);if(!user){if(hadSignedInUser){for(const key of accountKeys)localStorage.removeItem(key);hadSignedInUser=false;}return;}hadSignedInUser=true;try{const ref=firebaseDb.collection("users").doc(user.uid);const snap=await ref.get();if(snap.exists&&snap.data().data){applyAccountData(snap.data().data);accountStatus("Welcome back! Your saved lessons, notes, and code have been synced.");}else{await saveAccountData();accountStatus("Account ready! Your current progress has been saved to this account.");}renderList();updateProgress();}catch(e){accountStatus("Signed in, but data sync failed: "+e.message);}});
-  }catch(e){accountStatus("Firebase could not start: "+e.message);}
-}
-document.getElementById("accountToggle").onclick=()=>{const panel=document.getElementById("accountPanel");panel.hidden=!panel.hidden;};
-document.getElementById("createAccountBtn").onclick=async()=>{if(!firebaseReady){accountStatus("Set up Firebase first using the instructions below. No password is stored by this website.");return;}const name=document.getElementById("accountName").value.trim(),email=document.getElementById("accountEmail").value.trim(),password=document.getElementById("accountPassword").value;if(!name||!email||password.length<6){accountStatus("Enter a username, a valid email, and a password with at least 6 characters.");return;}try{await prepareForAccountSwitch();const cred=await firebaseAuth.createUserWithEmailAndPassword(email,password);await cred.user.updateProfile({displayName:name});await saveAccountData();updateAccountUI(cred.user);accountStatus("Account created! Your academy data is now connected to this account.");}catch(e){accountStatus(e.message);}};
-document.getElementById("emailSignInBtn").onclick=async()=>{if(!firebaseReady){accountStatus("Set up Firebase first using the instructions below.");return;}try{await prepareForAccountSwitch();await firebaseAuth.signInWithEmailAndPassword(document.getElementById("accountEmail").value.trim(),document.getElementById("accountPassword").value);accountStatus("Signing in and syncing your data…");}catch(e){accountStatus(e.message);}};
-document.getElementById("googleSignInBtn").onclick=async()=>{if(!firebaseReady){accountStatus("Set up Firebase first using the instructions below.");return;}try{await prepareForAccountSwitch();const provider=new firebase.auth.GoogleAuthProvider();await firebaseAuth.signInWithPopup(provider);accountStatus("Google sign-in complete. Syncing your academy data…");}catch(e){accountStatus(e.message);}};
-document.getElementById("signOutBtn").onclick=async()=>{if(firebaseAuth){await saveAccountData();await firebaseAuth.signOut();accountStatus("Signed out. Your cloud data remains saved to your account.");}};
-// Existing academy saves still use local storage; mirror those changes to the signed-in account.
-const originalSetItem=Storage.prototype.setItem;
-Storage.prototype.setItem=function(key,value){originalSetItem.call(this,key,value);if(this===localStorage&&accountKeys.includes(key))scheduleCloudSave();};
-// Local backup tools: work on GitHub Pages and in a downloaded HTML copy, with no Firebase required.
+const dataKeys = ["gpa_completed", "gpa_notes", "gpa_answers", "gpa_free_code", "gpa_movement_code"];
+const dataStatus = (message) => { const el=document.getElementById("dataStatus"); if(el){el.textContent=message;clearTimeout(el._timer);el._timer=setTimeout(()=>{el.textContent="";},5000);} };
+// Local backup tools work on GitHub Pages and in a downloaded HTML copy.
 function exportAcademyData(){
   const data={};
-  for(const key of accountKeys) data[key]=localStorage.getItem(key);
+  for(const key of dataKeys) data[key]=localStorage.getItem(key);
   const backup={app:"Game Programming Academy",formatVersion:1,exportedAt:new Date().toISOString(),data};
   const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"});
   const url=URL.createObjectURL(blob);
   const a=document.createElement("a");
   a.href=url;a.download="game-programming-academy-backup.json";
   document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
-  accountStatus("Backup downloaded. Keep the JSON file somewhere safe; you can import it on another device.");
+  dataStatus("Backup downloaded. Keep the JSON file somewhere safe; you can import it on another device.");
 }
 function importAcademyData(file){
   if(!file)return;
@@ -578,7 +545,7 @@ function importAcademyData(file){
       const backup=JSON.parse(String(reader.result||""));
       if(backup.app!=="Game Programming Academy" || !backup.data || typeof backup.data!=="object") throw new Error("This does not look like a Game Programming Academy backup.");
       if(!confirm("Import this backup? It will replace the saved progress, notes, and code in this browser.")) return;
-      for(const key of accountKeys){
+      for(const key of dataKeys){
         if(Object.prototype.hasOwnProperty.call(backup.data,key)){
           const value=backup.data[key];
           if(value===null)localStorage.removeItem(key);
@@ -587,17 +554,16 @@ function importAcademyData(file){
       }
       alert("Your academy data has been restored. The page will reload now.");
       location.reload();
-    }catch(error){accountStatus("Could not import backup: "+error.message);}
+    }catch(error){dataStatus("Could not import backup: "+error.message);}
   };
-  reader.onerror=()=>accountStatus("Could not read that backup file.");
+  reader.onerror=()=>dataStatus("Could not read that backup file.");
   reader.readAsText(file);
 }
 $("exportDataBtn").addEventListener("click",exportAcademyData);
 $("importDataBtn").addEventListener("click",()=>$("importDataFile").click());
 $("importDataFile").addEventListener("change",event=>{importAcademyData(event.target.files[0]);event.target.value="";});
 
-initializeFirebaseAccounts();
-// Keep the independent editor and movement code in the account's saved workspace too.
+// Keep independent editor and movement code in local browser storage.
 if(localStorage.getItem("gpa_free_code")!==null) $("freeEditor").value=localStorage.getItem("gpa_free_code");
 if(localStorage.getItem("gpa_movement_code")!==null) $("moveCodeEditor").value=localStorage.getItem("gpa_movement_code");
 $("freeEditor").addEventListener("input",()=>localStorage.setItem("gpa_free_code",$("freeEditor").value));
