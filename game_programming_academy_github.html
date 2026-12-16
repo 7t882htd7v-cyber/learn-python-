@@ -103,6 +103,21 @@ textarea{width:100%;min-height:130px;resize:vertical;background:rgba(7,10,22,.78
 .small{font-size:.85rem;color:var(--muted)}
 .install-btn{display:none;border:1px solid rgba(34,211,238,.18)!important;background:rgba(34,211,238,.10)!important;color:#cffafe!important}
 .install-btn.visible{display:inline-flex}
+.simulator-button{margin:4px 0 8px!important}
+.simulator-shell{min-height:620px;padding:0!important;overflow:hidden}
+.simulator-toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:16px;border-bottom:1px solid var(--border)}
+.simulator-toolbar h2{margin:0;font-size:1.25rem}
+.simulator-stage{position:relative;height:500px;background:linear-gradient(180deg,#15224b 0%,#10162c 70%,#090c18 100%);overflow:hidden}
+#worldCanvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#worldCanvas.dragging{cursor:grabbing}
+.world-hud{position:absolute;left:14px;top:14px;display:flex;gap:7px;flex-wrap:wrap;pointer-events:none}
+.world-hud span{padding:7px 10px;border:1px solid rgba(255,255,255,.12);border-radius:999px;background:rgba(7,10,22,.68);backdrop-filter:blur(8px);font:.78rem ui-monospace,monospace;color:#dbeafe}
+.simulator-controls{position:absolute;right:14px;bottom:14px;display:grid;grid-template-columns:repeat(3,46px);gap:6px}
+.simulator-controls button{width:46px;height:46px;padding:0;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(23,29,56,.78);color:white;font-size:18px;touch-action:none}
+.simulator-controls button:active{background:#7657df}
+.simulator-settings{display:flex;gap:8px;flex-wrap:wrap;padding:12px 16px;border-top:1px solid var(--border);background:rgba(7,10,22,.48)}
+.simulator-settings label{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:.82rem}
+.simulator-settings input[type="range"]{width:110px}
 footer{text-align:center;color:#7f89a8;padding:22px;font-size:.82rem}
 @media(max-width:900px){
   .shell{grid-template-columns:230px minmax(0,1fr)}
@@ -124,6 +139,9 @@ footer{text-align:center;color:#7f89a8;padding:22px;font-size:.82rem}
   .movement-grid{grid-template-columns:1fr!important}
   .movement-controls{justify-content:center}
   pre{font-size:.82rem}
+  .simulator-stage{height:430px}
+  .simulator-toolbar{padding:12px}
+  .simulator-controls{right:10px;bottom:10px}
 }
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 </style>
@@ -151,6 +169,7 @@ footer{text-align:center;color:#7f89a8;padding:22px;font-size:.82rem}
     <h2>📚 Course lessons</h2>
     <input id="search" type="search" placeholder="Search lessons..." aria-label="Search lessons">
     <button class="action primary" id="openFreeRunner" style="width:100%;margin:4px 0 12px">⚡ Run Python (Free Mode)</button>
+    <button class="action primary simulator-button" id="openSimulator" style="width:100%">🧊 Open 3D Simulator</button>
     <div id="lessonList"></div>
     <div class="welcome">
       <strong>Learning path</strong>
@@ -271,6 +290,36 @@ if keys[pygame.K_s]:
       <button id="nextBtn">Next lesson →</button>
     </div>
     </div><!-- end courseWorkspace -->
+    <section id="simulatorWorkspace" class="simulator-shell" hidden>
+      <div class="simulator-toolbar">
+        <div>
+          <span class="pill">Live 3D playground</span>
+          <h2 style="margin-top:8px">🧊 World Simulator</h2>
+        </div>
+        <button class="action" id="backFromSimulator">← Back to Academy</button>
+      </div>
+      <div class="simulator-stage" id="simulatorStage">
+        <canvas id="worldCanvas" aria-label="Interactive 3D world"></canvas>
+        <div class="world-hud" aria-live="polite">
+          <span id="worldPosition">X 0 · Z 0</span>
+          <span id="worldTime">Day</span>
+        </div>
+        <div class="simulator-controls" aria-label="Movement controls">
+          <span></span>
+          <button type="button" data-world-move="forward" aria-label="Move forward">▲</button>
+          <span></span>
+          <button type="button" data-world-move="left" aria-label="Move left">◀</button>
+          <button type="button" data-world-move="back" aria-label="Move backward">▼</button>
+          <button type="button" data-world-move="right" aria-label="Move right">▶</button>
+        </div>
+      </div>
+      <div class="simulator-settings">
+        <label>Zoom <input id="worldZoom" type="range" min="260" max="700" value="460"></label>
+        <button class="action" id="worldDayBtn" type="button">🌤️ Day</button>
+        <button class="action" id="worldNightBtn" type="button">🌙 Night</button>
+        <button class="action" id="worldResetBtn" type="button">Reset world</button>
+      </div>
+    </section>
     <section id="freeRunnerWorkspace" class="runner" hidden>
       <div class="topline">
         <div>
@@ -549,10 +598,295 @@ for level in range(1, 4):
     print(name, "completed level", level)
 
 print("Final score:", score)`;
-function showFreeRunner(){ $("courseWorkspace").hidden=true; $("freeRunnerWorkspace").hidden=false; $("openFreeRunner").textContent="⚡ Free Python Mode (open)"; }
-function showCourse(){ $("freeRunnerWorkspace").hidden=true; $("courseWorkspace").hidden=false; $("openFreeRunner").textContent="⚡ Run Python (Free Mode)"; }
+function showFreeRunner(){
+  $("courseWorkspace").hidden=true;
+  $("simulatorWorkspace").hidden=true;
+  $("freeRunnerWorkspace").hidden=false;
+  $("openFreeRunner").textContent="⚡ Free Python Mode (open)";
+  $("openSimulator").textContent="🧊 Open 3D Simulator";
+  stopWorldLoop();
+}
+function showCourse(){
+  $("freeRunnerWorkspace").hidden=true;
+  $("simulatorWorkspace").hidden=true;
+  $("courseWorkspace").hidden=false;
+  $("openFreeRunner").textContent="⚡ Run Python (Free Mode)";
+  $("openSimulator").textContent="🧊 Open 3D Simulator";
+  stopWorldLoop();
+}
 $("openFreeRunner").onclick=showFreeRunner;
 $("backToCourse").onclick=showCourse;
+
+const world = {
+  player:{x:0,z:0},
+  yaw:-0.75,
+  pitch:0.52,
+  distance:460,
+  night:false,
+  collected:new Set(),
+  coins:[
+    {x:-7,z:-4},{x:7,z:-5},{x:5,z:7},{x:-6,z:6}
+  ],
+  buildings:[
+    {x:-5,z:-6,w:3,h:4,d:3,c:"#8b5cf6"},
+    {x:6,z:-7,w:4,h:5,d:3,c:"#22d3ee"},
+    {x:-8,z:5,w:3,h:3,d:4,c:"#ef5da8"},
+    {x:8,z:6,w:3,h:6,d:3,c:"#f59e0b"}
+  ]
+};
+let worldFrame=null, worldDragging=false, worldLastX=0, worldLastY=0;
+
+function stopWorldLoop(){
+  if(worldFrame!==null){
+    cancelAnimationFrame(worldFrame);
+    worldFrame=null;
+  }
+}
+
+function showSimulator(){
+  $("courseWorkspace").hidden=true;
+  $("freeRunnerWorkspace").hidden=true;
+  $("simulatorWorkspace").hidden=false;
+  $("openFreeRunner").textContent="⚡ Run Python (Free Mode)";
+  $("openSimulator").textContent="🧊 3D Simulator (open)";
+  resizeWorldCanvas();
+  startWorldLoop();
+}
+$("openSimulator").onclick=showSimulator;
+$("backFromSimulator").onclick=showCourse;
+
+function resizeWorldCanvas(){
+  const canvas=$("worldCanvas");
+  if(!canvas||$("simulatorWorkspace").hidden)return;
+  const rect=$("simulatorStage").getBoundingClientRect();
+  const ratio=Math.min(window.devicePixelRatio||1,2);
+  canvas.width=Math.max(1,Math.round(rect.width*ratio));
+  canvas.height=Math.max(1,Math.round(rect.height*ratio));
+  canvas.dataset.ratio=ratio;
+  canvas.dataset.width=rect.width;
+  canvas.dataset.height=rect.height;
+}
+
+function worldMove(direction,amount=0.55){
+  if($("simulatorWorkspace").hidden)return;
+  const forward={x:-Math.sin(world.yaw),z:-Math.cos(world.yaw)};
+  const right={x:Math.cos(world.yaw),z:-Math.sin(world.yaw)};
+  let dx=0,dz=0;
+  if(direction==="forward"){dx=forward.x*amount;dz=forward.z*amount;}
+  if(direction==="back"){dx=-forward.x*amount;dz=-forward.z*amount;}
+  if(direction==="left"){dx=-right.x*amount;dz=-right.z*amount;}
+  if(direction==="right"){dx=right.x*amount;dz=right.z*amount;}
+  world.player.x=Math.max(-11,Math.min(11,world.player.x+dx));
+  world.player.z=Math.max(-11,Math.min(11,world.player.z+dz));
+  $("worldPosition").textContent=`X ${world.player.x.toFixed(1)} · Z ${world.player.z.toFixed(1)}`;
+  world.coins.forEach((coin,index)=>{
+    if(!world.collected.has(index)&&Math.hypot(world.player.x-coin.x,world.player.z-coin.z)<1.1){
+      world.collected.add(index);
+      dataStatus(`Crystal collected! ${world.collected.size} of ${world.coins.length}`);
+    }
+  });
+}
+
+document.querySelectorAll("[data-world-move]").forEach(button=>{
+  let hold=null;
+  const start=event=>{
+    event.preventDefault();
+    worldMove(button.dataset.worldMove);
+    hold=setInterval(()=>worldMove(button.dataset.worldMove),90);
+  };
+  const stop=()=>{if(hold){clearInterval(hold);hold=null;}};
+  button.addEventListener("pointerdown",start);
+  button.addEventListener("pointerup",stop);
+  button.addEventListener("pointerleave",stop);
+  button.addEventListener("pointercancel",stop);
+});
+
+document.addEventListener("keydown",event=>{
+  if($("simulatorWorkspace").hidden||["INPUT","TEXTAREA"].includes(document.activeElement.tagName))return;
+  const map={
+    w:"forward",ArrowUp:"forward",s:"back",ArrowDown:"back",
+    a:"left",ArrowLeft:"left",d:"right",ArrowRight:"right"
+  };
+  const direction=map[event.key]||map[event.key.toLowerCase()];
+  if(direction){
+    event.preventDefault();
+    worldMove(direction);
+  }
+});
+
+const worldCanvas=$("worldCanvas");
+worldCanvas.addEventListener("pointerdown",event=>{
+  worldDragging=true;
+  worldLastX=event.clientX;
+  worldLastY=event.clientY;
+  worldCanvas.classList.add("dragging");
+  worldCanvas.setPointerCapture(event.pointerId);
+});
+worldCanvas.addEventListener("pointermove",event=>{
+  if(!worldDragging)return;
+  world.yaw+=(event.clientX-worldLastX)*0.008;
+  world.pitch=Math.max(0.15,Math.min(1.05,world.pitch+(worldLastY-event.clientY)*0.006));
+  worldLastX=event.clientX;
+  worldLastY=event.clientY;
+});
+worldCanvas.addEventListener("pointerup",()=>{worldDragging=false;worldCanvas.classList.remove("dragging");});
+worldCanvas.addEventListener("pointercancel",()=>{worldDragging=false;worldCanvas.classList.remove("dragging");});
+worldCanvas.addEventListener("wheel",event=>{
+  event.preventDefault();
+  world.distance=Math.max(260,Math.min(700,world.distance+event.deltaY*0.35));
+  $("worldZoom").value=Math.round(world.distance);
+},{passive:false});
+$("worldZoom").addEventListener("input",event=>world.distance=Number(event.target.value));
+$("worldDayBtn").onclick=()=>{world.night=false;$("worldTime").textContent="Day";};
+$("worldNightBtn").onclick=()=>{world.night=true;$("worldTime").textContent="Night";};
+$("worldResetBtn").onclick=()=>{
+  world.player={x:0,z:0};world.yaw=-0.75;world.pitch=0.52;world.distance=460;world.night=false;
+  world.collected.clear();$("worldZoom").value="460";$("worldTime").textContent="Day";
+  $("worldPosition").textContent="X 0 · Z 0";
+};
+window.addEventListener("resize",resizeWorldCanvas);
+
+function normalize(v){
+  const length=Math.hypot(v.x,v.y,v.z)||1;
+  return {x:v.x/length,y:v.y/length,z:v.z/length};
+}
+function cross(a,b){
+  return {x:a.y*b.z-a.z*b.y,y:a.z*b.x-a.x*b.z,z:a.x*b.y-a.y*b.x};
+}
+
+function startWorldLoop(){
+  stopWorldLoop();
+  const canvas=$("worldCanvas");
+  const ctx=canvas.getContext("2d");
+  let lastTime=performance.now();
+  function frame(now){
+    if(!$("simulatorWorkspace").hidden){
+      drawWorld(ctx,now,lastTime);
+      lastTime=now;
+      worldFrame=requestAnimationFrame(frame);
+    }
+  }
+  worldFrame=requestAnimationFrame(frame);
+}
+
+function drawWorld(ctx,now){
+  const canvas=$("worldCanvas");
+  const ratio=Number(canvas.dataset.ratio||1);
+  const w=Number(canvas.dataset.width||canvas.clientWidth);
+  const h=Number(canvas.dataset.height||canvas.clientHeight);
+  ctx.setTransform(ratio,0,0,ratio,0,0);
+  ctx.clearRect(0,0,w,h);
+
+  const horizon=world.night?"#090c1f":"#81c9f5";
+  const ground=world.night?"#11172d":"#4d7e62";
+  ctx.fillStyle=horizon;
+  ctx.fillRect(0,0,w,h);
+  if(world.night){
+    ctx.fillStyle="#dbeafe";
+    for(let i=0;i<30;i++){
+      const x=(i*137.5%w);
+      const y=(i*83.3%(h*.58));
+      ctx.globalAlpha=.35+(i%4)*.15;
+      ctx.fillRect(x,y,1+(i%3),1+(i%3));
+    }
+    ctx.globalAlpha=1;
+  }else{
+    ctx.fillStyle="rgba(255,246,184,.8)";
+    ctx.beginPath();ctx.arc(w*.78,h*.16,28,0,Math.PI*2);ctx.fill();
+  }
+
+  const target={x:world.player.x,y:.8,z:world.player.z};
+  const cameraDistance=world.distance/38;
+  const camera={
+    x:target.x+Math.sin(world.yaw)*Math.cos(world.pitch)*cameraDistance,
+    y:target.y+Math.sin(world.pitch)*cameraDistance,
+    z:target.z+Math.cos(world.yaw)*Math.cos(world.pitch)*cameraDistance
+  };
+  const forward=normalize({x:target.x-camera.x,y:target.y-camera.y,z:target.z-camera.z});
+  const right=normalize(cross(forward,{x:0,y:1,z:0}));
+  const up=cross(right,forward);
+  const focal=Math.min(w,h)*.95;
+
+  function project(point){
+    const rel={x:point.x-camera.x,y:point.y-camera.y,z:point.z-camera.z};
+    const depth=rel.x*forward.x+rel.y*forward.y+rel.z*forward.z;
+    if(depth<=.1)return null;
+    const rx=rel.x*right.x+rel.y*right.y+rel.z*right.z;
+    const ry=rel.x*up.x+rel.y*up.y+rel.z*up.z;
+    return {x:w/2+rx*focal/depth,y:h/2-ry*focal/depth,depth};
+  }
+
+  ctx.fillStyle=ground;
+  ctx.beginPath();
+  const groundCorners=[
+    project({x:-14,y:-.02,z:-14}),project({x:14,y:-.02,z:-14}),
+    project({x:14,y:-.02,z:14}),project({x:-14,y:-.02,z:14})
+  ];
+  if(groundCorners.every(Boolean)){
+    ctx.moveTo(groundCorners[0].x,groundCorners[0].y);
+    for(let i=1;i<4;i++)ctx.lineTo(groundCorners[i].x,groundCorners[i].y);
+    ctx.closePath();ctx.fill();
+  }
+
+  ctx.lineWidth=1;
+  ctx.strokeStyle=world.night?"rgba(148,163,184,.15)":"rgba(220,252,231,.22)";
+  for(let n=-14;n<=14;n+=2){
+    const a=project({x:n,y:0,z:-14}),b=project({x:n,y:0,z:14});
+    const c=project({x:-14,y:0,z:n}),d=project({x:14,y:0,z:n});
+    if(a&&b){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
+    if(c&&d){ctx.beginPath();ctx.moveTo(c.x,c.y);ctx.lineTo(d.x,d.y);ctx.stroke();}
+  }
+
+  const faces=[];
+  function addBox(box){
+    const x0=box.x-box.w/2,x1=box.x+box.w/2;
+    const z0=box.z-box.d/2,z1=box.z+box.d/2;
+    const y0=0,y1=box.h;
+    const points=[
+      {x:x0,y:y0,z:z0},{x:x1,y:y0,z:z0},{x:x1,y:y1,z:z0},{x:x0,y:y1,z:z0},
+      {x:x0,y:y0,z:z1},{x:x1,y:y0,z:z1},{x:x1,y:y1,z:z1},{x:x0,y:y1,z:z1}
+    ];
+    const boxFaces=[
+      [0,1,2,3],[4,7,6,5],[0,4,5,1],[3,2,6,7],[1,5,6,2],[0,3,7,4]
+    ];
+    boxFaces.forEach((indices,index)=>{
+      const projected=indices.map(i=>project(points[i]));
+      if(projected.some(p=>!p))return;
+      const depth=projected.reduce((sum,p)=>sum+p.depth,0)/4;
+      faces.push({points:projected,depth,color:box.c,index});
+    });
+  }
+
+  world.buildings.forEach(addBox);
+  addBox({x:world.player.x,z:world.player.z,w:.7,h:.9,d:.7,c:"#38bdf8"});
+  world.coins.forEach((coin,index)=>{
+    if(world.collected.has(index))return;
+    addBox({x:coin.x,z:coin.z,w:.45,h:.45,d:.45,c:index%2?"#fde047":"#22d3ee"});
+  });
+
+  faces.sort((a,b)=>b.depth-a.depth);
+  faces.forEach(face=>{
+    ctx.beginPath();
+    ctx.moveTo(face.points[0].x,face.points[0].y);
+    for(let i=1;i<face.points.length;i++)ctx.lineTo(face.points[i].x,face.points[i].y);
+    ctx.closePath();
+    ctx.fillStyle=face.color;
+    ctx.globalAlpha=face.index===0?.78:.92;
+    ctx.fill();
+    ctx.strokeStyle="rgba(255,255,255,.12)";
+    ctx.stroke();
+  });
+  ctx.globalAlpha=1;
+
+  if(world.collected.size===world.coins.length){
+    ctx.fillStyle="rgba(7,10,22,.78)";
+    ctx.fillRect(w/2-120,h/2-34,240,68);
+    ctx.fillStyle="#86efac";
+    ctx.font="800 18px system-ui";
+    ctx.textAlign="center";
+    ctx.fillText("All crystals collected!",w/2,h/2);
+  }
+}
 $("freeApplyMovementBtn").onclick=()=>{
   const code=$("freeEditor").value;
   if(!code.trim()){
