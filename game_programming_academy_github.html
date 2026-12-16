@@ -3,65 +3,143 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Game Programming Academy - Interactive</title>
-<link rel="icon" href="data:,">
+<meta name="theme-color" content="#7c3aed">
+<meta name="description" content="Learn Python, Pygame, and Ursina through interactive game programming lessons.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Game Academy">
+<title>Game Programming Academy</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
 <style>
-:root{--bg:#0b1220;--panel:#121e31;--panel2:#1a2a43;--text:#edf4ff;--muted:#a9bad1;--accent:#64c7ff;--green:#55d6a0;--border:#2b3d58}
+:root{
+  --bg:#090b16;--panel:rgba(20,24,43,.92);--panel2:#20274a;--text:#f7f8ff;
+  --muted:#aab2ce;--accent:#8b5cf6;--cyan:#22d3ee;--green:#4ade80;
+  --border:rgba(171,180,225,.14);--shadow:0 24px 70px rgba(0,0,0,.38)
+}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif}
-header{padding:22px clamp(16px,4vw,48px);background:linear-gradient(120deg,#142a47,#102033);border-bottom:1px solid var(--border)}
-header h1{margin:0;font-size:clamp(1.4rem,3vw,2.2rem)}
-header p{margin:6px 0 0;color:var(--muted)}
-.shell{display:grid;grid-template-columns:290px minmax(0,1fr);gap:18px;max-width:1500px;margin:auto;padding:18px}
-.sidebar,.main{background:var(--panel);border:1px solid var(--border);border-radius:16px}
-.sidebar{padding:14px;height:calc(100vh - 145px);position:sticky;top:14px;overflow:auto}
-.sidebar h2{font-size:1rem;margin:6px 4px 12px}
-#search{width:100%;padding:11px;border-radius:9px;border:1px solid var(--border);background:#0b1628;color:var(--text);margin-bottom:12px}
-.track-title{color:var(--accent);font-size:.78rem;font-weight:800;text-transform:uppercase;letter-spacing:.07em;margin:16px 5px 6px}
-.lesson-btn{display:block;width:100%;text-align:left;padding:10px;border:0;border-radius:8px;background:transparent;color:var(--muted);cursor:pointer;margin:2px 0;font-size:.92rem}
-.lesson-btn:hover,.lesson-btn.active{background:var(--panel2);color:white}
-.lesson-btn.done::after{content:" ✓";color:var(--green);font-weight:bold}
-.main{padding:clamp(16px,3vw,30px);min-height:70vh}
+html{scroll-behavior:smooth}
+body{
+  margin:0;min-height:100vh;color:var(--text);
+  font-family:Inter,ui-rounded,"SF Pro Rounded",system-ui,-apple-system,Segoe UI,sans-serif;
+  background:
+    radial-gradient(circle at 12% 0%,rgba(124,58,237,.24),transparent 28rem),
+    radial-gradient(circle at 92% 18%,rgba(34,211,238,.12),transparent 24rem),
+    linear-gradient(145deg,#090b16 0%,#0d1020 55%,#080a13 100%)
+}
+body::before{
+  content:"";position:fixed;inset:0;pointer-events:none;opacity:.17;
+  background-image:linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px);
+  background-size:36px 36px
+}
+button,input,textarea{font:inherit}
+button{transition:.18s ease;touch-action:manipulation}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid rgba(34,211,238,.28);outline-offset:2px}
+header{
+  position:relative;overflow:hidden;padding:20px clamp(16px,4vw,48px);
+  border-bottom:1px solid var(--border);
+  background:linear-gradient(105deg,rgba(124,58,237,.18),rgba(34,211,238,.06) 55%,transparent)
+}
+header::after{content:"";position:absolute;width:260px;height:260px;border-radius:50%;right:-100px;top:-180px;background:#8b5cf6;filter:blur(80px);opacity:.3}
+.header-copy,.data-bar,.data-status{position:relative;z-index:1;max-width:1500px;margin-inline:auto}
+.header-copy{display:flex;align-items:center;gap:14px}
+.brand-mark{display:grid;place-items:center;width:50px;height:50px;border-radius:16px;font-size:24px;background:linear-gradient(135deg,#9f67ff,#6257e8);box-shadow:0 12px 28px rgba(124,58,237,.35)}
+header h1{margin:0;font-size:clamp(1.35rem,3vw,2.15rem);letter-spacing:-.035em}
+header p{margin:4px 0 0;color:var(--muted)}
+.data-bar{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap;margin-top:-42px}
+.data-status{min-height:18px;margin-top:10px;color:#a5f3fc;font-size:.82rem;text-align:right}
+.header-copy p{margin-top:2px}
+.shell{display:grid;grid-template-columns:290px minmax(0,1fr);gap:16px;max-width:1500px;margin:auto;padding:16px}
+.sidebar,.main{background:var(--panel);border:1px solid var(--border);box-shadow:var(--shadow);backdrop-filter:blur(18px)}
+.sidebar,.main{border-radius:22px}
+.sidebar{padding:14px;height:calc(100vh - 122px);position:sticky;top:12px;overflow:auto}
+.sidebar h2{font-size:.95rem;margin:5px 5px 12px;letter-spacing:.01em}
+#search{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--border);background:rgba(7,10,22,.72);color:var(--text);margin-bottom:12px}
+#search::placeholder{color:#7f89a8}
+.track-title{color:#a78bfa;font-size:.72rem;font-weight:850;text-transform:uppercase;letter-spacing:.11em;margin:16px 6px 7px}
+.lesson-btn{display:block;width:100%;text-align:left;padding:11px 12px;border:1px solid transparent;border-radius:11px;background:transparent;color:var(--muted);cursor:pointer;margin:3px 0;font-size:.91rem}
+.lesson-btn:hover{background:rgba(139,92,246,.09);border-color:rgba(139,92,246,.16);color:white;transform:translateX(2px)}
+.lesson-btn.active{background:linear-gradient(100deg,rgba(139,92,246,.28),rgba(34,211,238,.08));border-color:rgba(167,139,250,.22);color:white}
+.lesson-btn.done::after{content:"✓";float:right;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:rgba(74,222,128,.15);color:var(--green);font-size:.72rem;font-weight:900}
+.main{padding:clamp(18px,3vw,34px);min-height:70vh}
 .topline{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
-.pill{font-size:.78rem;padding:5px 10px;border-radius:99px;background:#173c54;color:#a9e3ff}
-.progress-wrap{min-width:190px;color:var(--muted);font-size:.8rem}
-progress{width:100%;height:9px;accent-color:var(--green)}
-h2#lessonTitle{font-size:clamp(1.5rem,3vw,2.2rem);margin:18px 0 8px}
-#lessonBody{color:#d2deed;line-height:1.75;white-space:pre-line;font-size:1rem}
-.tabs{display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--border);margin-top:24px}
-.tab{border:0;background:transparent;color:var(--muted);padding:11px 14px;cursor:pointer;border-bottom:2px solid transparent}
-.tab.active{color:var(--accent);border-color:var(--accent)}
+.pill{font-size:.76rem;font-weight:800;padding:7px 12px;border:1px solid rgba(34,211,238,.15);border-radius:999px;background:rgba(34,211,238,.09);color:#baf6ff}
+.progress-wrap{min-width:210px;color:var(--muted);font-size:.82rem}
+progress{width:100%;height:8px;margin-top:6px;border:0;border-radius:999px;overflow:hidden;accent-color:#8b5cf6}
+progress::-webkit-progress-bar{background:#252b48;border-radius:999px}
+progress::-webkit-progress-value{background:linear-gradient(90deg,#8b5cf6,#22d3ee);border-radius:999px}
+h2#lessonTitle{font-size:clamp(1.75rem,4vw,2.55rem);line-height:1.05;margin:22px 0 10px;letter-spacing:-.045em}
+#lessonBody{color:#ccd3ea;line-height:1.75;white-space:pre-line;font-size:1.02rem}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-top:26px}
+.tab{border:0;border-radius:10px 10px 0 0;background:transparent;color:var(--muted);padding:12px 13px;cursor:pointer;border-bottom:2px solid transparent}
+.tab.active{color:#c4b5fd;border-color:#a78bfa;background:rgba(139,92,246,.08)}
 .tab-panel{display:none;padding-top:16px}
 .tab-panel.active{display:block}
-pre{white-space:pre;overflow:auto;background:#07101d;color:#d9edff;padding:18px;border-radius:12px;border:1px solid var(--border);line-height:1.55;font-size:.9rem}
-.actions{display:flex;gap:9px;flex-wrap:wrap;margin:10px 0}
-button.action,.nav button{border:1px solid var(--border);background:#1b3553;color:white;padding:10px 14px;border-radius:9px;cursor:pointer;font-weight:650}
-button.action.primary{background:#176c9e;border-color:#2589bd}
-button:hover{filter:brightness(1.15)}
-.challenge{background:#10263a;border:1px solid #25506b;border-radius:12px;padding:16px;margin:12px 0}
-.challenge h3{margin:0 0 8px;color:#8edbff}
+pre{white-space:pre;overflow:auto;background:#080b18;color:#d8e8ff;padding:18px;border-radius:14px;border:1px solid var(--border);line-height:1.55;font-size:.9rem;box-shadow:inset 0 1px 0 rgba(255,255,255,.025)}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0}
+button.action,.nav button{border:1px solid var(--border);background:rgba(35,42,75,.82);color:white;padding:10px 14px;border-radius:11px;cursor:pointer;font-weight:750}
+button.action.primary,.nav button.action.primary{border:0;background:linear-gradient(135deg,#9b6cff,#6858ef);box-shadow:0 8px 22px rgba(124,58,237,.24)}
+button:hover{filter:brightness(1.12);transform:translateY(-1px)}
+button:active{transform:translateY(0)}
+.challenge{background:linear-gradient(135deg,rgba(124,58,237,.13),rgba(34,211,238,.06));border:1px solid rgba(167,139,250,.16);border-radius:15px;padding:18px;margin:12px 0}
+.challenge h3{margin:0 0 8px;color:#c4b5fd}
 .hint{color:#c2d1e2;margin-top:12px}
-textarea{width:100%;min-height:130px;resize:vertical;background:#07101d;color:#e6f2ff;border:1px solid var(--border);border-radius:10px;padding:12px;font: .92rem ui-monospace,monospace}
-.nav{display:flex;justify-content:space-between;gap:10px;margin-top:24px;flex-wrap:wrap}
-.nav button:disabled{opacity:.35;cursor:not-allowed}
-.runner{background:#0a1727;border:1px solid var(--border);border-radius:13px;padding:16px;margin:16px 0}.runner textarea{min-height:230px;font: .9rem ui-monospace,monospace}.output{white-space:pre-wrap;background:#050b13;border:1px solid var(--border);border-radius:10px;padding:13px;min-height:72px;color:#b8f5d5;font: .9rem ui-monospace,monospace}.walk{background:#10263a;border:1px solid #25506b;border-radius:13px;padding:16px;margin:16px 0}.walk-line{background:#07101d;border:1px solid var(--border);border-radius:9px;padding:12px;min-height:48px;font: .9rem ui-monospace,monospace;white-space:pre-wrap}.walk-controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.walk-progress{color:var(--muted);font-size:.85rem;margin-top:8px}.welcome{background:linear-gradient(120deg,#17334e,#15243a);border:1px solid var(--border);border-radius:13px;padding:16px;margin:14px 0}
+textarea,input{caret-color:#22d3ee}
+textarea{width:100%;min-height:130px;resize:vertical;background:rgba(7,10,22,.78);color:#edf3ff;border:1px solid var(--border);border-radius:12px;padding:13px;font:.92rem ui-monospace,SFMono-Regular,Consolas,monospace}
+.nav{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;margin-top:24px}
+.nav #prevBtn{justify-self:start}.nav #nextBtn{justify-self:end}
+.nav button:disabled{opacity:.3;cursor:not-allowed;transform:none}
+.runner{background:rgba(8,12,26,.72);border:1px solid var(--border);border-radius:16px;padding:16px;margin:16px 0}
+.runner textarea{min-height:230px}
+.output{white-space:pre-wrap;background:#070912;border:1px solid var(--border);border-radius:12px;padding:13px;min-height:72px;color:#86efac;font:.9rem ui-monospace,monospace}
+.walk{background:linear-gradient(135deg,rgba(34,211,238,.07),rgba(124,58,237,.09));border:1px solid rgba(34,211,238,.12);border-radius:16px;padding:16px;margin:16px 0}
+.walk-line{background:#080b18;border:1px solid var(--border);border-radius:10px;padding:12px;min-height:48px;font:.9rem ui-monospace,monospace;white-space:pre-wrap}
+.walk-controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.walk-progress{color:var(--muted);font-size:.85rem;margin-top:8px}
+.welcome{background:linear-gradient(135deg,rgba(124,58,237,.12),rgba(34,211,238,.055));border:1px solid var(--border);border-radius:15px;padding:16px;margin:14px 0}
 .small{font-size:.85rem;color:var(--muted)}
-.data-bar{display:flex;gap:10px;align-items:center;justify-content:flex-end;flex-wrap:wrap;margin-top:14px}
-.data-status{min-height:18px;max-width:1500px;margin:8px auto 0;padding:0 18px;color:#b9e5ff;font-size:.82rem;text-align:right}
-.header-copy{max-width:1500px;margin:0 auto}
-footer{text-align:center;color:var(--muted);padding:18px;font-size:.82rem}
-@media(max-width:800px){.shell{grid-template-columns:1fr}.sidebar{height:auto;position:static;max-height:300px}.main{min-height:unset}}
+.install-btn{display:none;border:1px solid rgba(34,211,238,.18)!important;background:rgba(34,211,238,.10)!important;color:#cffafe!important}
+.install-btn.visible{display:inline-flex}
+footer{text-align:center;color:#7f89a8;padding:22px;font-size:.82rem}
+@media(max-width:900px){
+  .shell{grid-template-columns:230px minmax(0,1fr)}
+  .data-bar{margin-top:12px;justify-content:flex-start}.data-status{text-align:left}
+}
+@media(max-width:720px){
+  header{padding:16px}
+  .header-copy{align-items:flex-start}.brand-mark{width:44px;height:44px;border-radius:13px}
+  .shell{grid-template-columns:1fr;padding:10px;gap:10px}
+  .sidebar{height:auto;position:static;max-height:none}
+  .main{border-radius:18px;padding:16px}
+  #lessonList{display:flex;overflow-x:auto;padding-bottom:6px;gap:6px}
+  #lessonList .track-title{display:none}
+  .lesson-btn{min-width:220px;background:rgba(7,10,22,.45)}
+  .lesson-btn.done::after{margin-left:8px}
+  .nav{grid-template-columns:1fr 1fr}.nav #completeBtn{grid-row:1;grid-column:1/-1;width:100%;margin-bottom:4px}
+  .tabs{overflow-x:auto}.tab{white-space:nowrap}
+  .welcome ol{padding-left:20px}
+  .movement-grid{grid-template-columns:1fr!important}
+  .movement-controls{justify-content:center}
+  pre{font-size:.82rem}
+}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 </style>
 </head>
 <body>
 <header>
   <div class="header-copy">
-    <h1>🎮 Game Programming Academy</h1>
-    <p>Learn to build 2D and 3D games with Python — one lesson at a time.</p>
+    <div class="brand-mark" aria-hidden="true">🎮</div>
+    <div>
+      <h1>Game Programming Academy</h1>
+      <p>Learn Python. Build worlds. Make games.</p>
+    </div>
   </div>
   <div class="data-bar">
     <span class="small">Progress is saved automatically on this device</span>
+    <button class="action install-btn" id="installAppBtn" type="button">⬇️ Install app</button>
     <button class="action" id="exportDataBtn" type="button">⬇️ Export backup</button>
     <button class="action" id="importDataBtn" type="button">⬆️ Import backup</button>
     <input id="importDataFile" type="file" accept="application/json,.json" hidden>
@@ -94,7 +172,7 @@ footer{text-align:center;color:var(--muted);padding:18px;font-size:.82rem}
     <section id="movementTutorial" class="walk" hidden>
       <h3>🕹️ 2D Movement Tutorial</h3>
       <p>Move the blue player using <strong>W A S D</strong>, the arrow keys, or the buttons. Watch the X and Y values change.</p>
-      <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center">
+      <div class="movement-grid" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center">
         <canvas id="moveCanvas" width="480" height="300" style="width:100%;max-width:480px;background:#07101d;border:1px solid var(--border);border-radius:10px"></canvas>
         <div style="display:grid;grid-template-columns:repeat(3,48px);gap:5px">
           <span></span><button type="button" class="action move-key" data-move="up">↑</button><span></span>
@@ -568,6 +646,31 @@ if(localStorage.getItem("gpa_free_code")!==null) $("freeEditor").value=localStor
 if(localStorage.getItem("gpa_movement_code")!==null) $("moveCodeEditor").value=localStorage.getItem("gpa_movement_code");
 $("freeEditor").addEventListener("input",()=>localStorage.setItem("gpa_free_code",$("freeEditor").value));
 $("moveCodeEditor").addEventListener("input",()=>localStorage.setItem("gpa_movement_code",$("moveCodeEditor").value));
+
+let installPrompt = null;
+window.addEventListener("beforeinstallprompt", event=>{
+  event.preventDefault();
+  installPrompt=event;
+  $("installAppBtn").classList.add("visible");
+});
+$("installAppBtn").addEventListener("click",async()=>{
+  if(!installPrompt){
+    dataStatus("Use your browser menu and choose Install app.");
+    return;
+  }
+  installPrompt.prompt();
+  await installPrompt.userChoice;
+  installPrompt=null;
+  $("installAppBtn").classList.remove("visible");
+});
+window.addEventListener("appinstalled",()=>{
+  installPrompt=null;
+  $("installAppBtn").classList.remove("visible");
+  dataStatus("Game Programming Academy was installed.");
+});
+if("serviceWorker" in navigator){
+  window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+}
 
 showLesson(0);
 </script>
