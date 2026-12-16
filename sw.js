@@ -1,4 +1,4 @@
-const CACHE_NAME = "game-academy-v3";
+const CACHE_NAME = "game-academy-v4";
 const CORE_ASSETS = [
   "./",
   "./game_programming_academy_github.html",

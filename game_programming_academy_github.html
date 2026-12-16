@@ -118,6 +118,10 @@ textarea{width:100%;min-height:130px;resize:vertical;background:rgba(7,10,22,.78
 .simulator-settings{display:flex;gap:8px;flex-wrap:wrap;padding:12px 16px;border-top:1px solid var(--border);background:rgba(7,10,22,.48)}
 .simulator-settings label{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:.82rem}
 .simulator-settings input[type="range"]{width:110px}
+.world-code-panel{padding:14px 16px;border-top:1px solid var(--border);background:rgba(7,10,22,.58)}
+.world-code-panel h3{margin:0 0 6px}
+.world-code-panel textarea{min-height:190px;font-size:.82rem}
+.world-code-status{min-height:20px;margin:8px 0 0;color:#a5f3fc;font-size:.82rem}
 footer{text-align:center;color:#7f89a8;padding:22px;font-size:.82rem}
 @media(max-width:900px){
   .shell{grid-template-columns:230px minmax(0,1fr)}
@@ -318,6 +322,17 @@ if keys[pygame.K_s]:
         <button class="action" id="worldDayBtn" type="button">🌤️ Day</button>
         <button class="action" id="worldNightBtn" type="button">🌙 Night</button>
         <button class="action" id="worldResetBtn" type="button">Reset world</button>
+      </div>
+      <div class="world-code-panel">
+        <h3>⌨️ Build the world with code</h3>
+        <p class="small">Edit the commands, then choose <strong>Apply code</strong>. The example is ready to run.</p>
+        <textarea id="worldCodeEditor" spellcheck="false" aria-label="3D world code editor"></textarea>
+        <div class="actions">
+          <button class="action primary" id="applyWorldCode" type="button">▶ Apply code</button>
+          <button class="action" id="loadWorldExample" type="button">Load working example</button>
+          <button class="action" id="clearWorldCode" type="button">Clear code</button>
+        </div>
+        <div class="world-code-status" id="worldCodeStatus" role="status" aria-live="polite">Load the example or write your own world.</div>
       </div>
     </section>
     <section id="freeRunnerWorkspace" class="runner" hidden>
@@ -746,6 +761,114 @@ $("worldResetBtn").onclick=()=>{
 };
 window.addEventListener("resize",resizeWorldCanvas);
 
+const worldExample = `// Working 3D world example
+world.clear();
+world.setPlayer(0, 0);
+world.setTime("day");
+world.setZoom(460);
+
+world.addBuilding(-5, -6, 3, 4, 3, "#8b5cf6");
+world.addBuilding(6, -7, 4, 5, 3, "#22d3ee");
+world.addBuilding(-8, 5, 3, 3, 4, "#ef5da8");
+
+world.addCrystal(-7, -4);
+world.addCrystal(7, -5);
+world.addCrystal(5, 7);
+world.addCrystal(-6, 6);`;
+
+function splitWorldArgs(text){
+  const args=[];
+  let start=0,quote=null;
+  for(let i=0;i<text.length;i++){
+    const char=text[i];
+    if((char==='"'||char==="'"||char==="`")&&text[i-1]!=="\\"){
+      if(quote===char)quote=null;
+      else if(!quote)quote=char;
+    }else if(char===","&&!quote){
+      args.push(text.slice(start,i).trim());
+      start=i+1;
+    }
+  }
+  if(text.slice(start).trim())args.push(text.slice(start).trim());
+  return args;
+}
+
+function worldArgValue(raw){
+  const text=raw.trim();
+  if(/^["'`]/.test(text)&&/["'`]$/.test(text)){
+    return text.slice(1,-1);
+  }
+  if(text==="true")return true;
+  if(text==="false")return false;
+  if(text!==""&&Number.isFinite(Number(text)))return Number(text);
+  return null;
+}
+
+function applyWorldCode(){
+  const code=$("worldCodeEditor").value;
+  const lines=code.split("\n").map(line=>line.replace(/\/\/.*$/,"").trim()).filter(Boolean);
+  const nextBuildings=[],nextCoins=[];
+  let player={x:0,z:0},night=false,zoom=460,matched=0;
+  try{
+    for(const line of lines){
+      const match=line.match(/^world\.([A-Za-z]+)\s*\((.*)\)\s*;?\s*$/);
+      if(!match)throw new Error(`Unknown command: ${line}`);
+      const name=match[1];
+      const args=splitWorldArgs(match[2]).map(worldArgValue);
+      if(args.some(value=>value===null)&&name!=="clear")throw new Error(`Invalid value in: ${line}`);
+      if(name==="clear"){
+        nextBuildings.length=0;nextCoins.length=0;player={x:0,z:0};night=false;zoom=460;
+      }else if(name==="setPlayer"&&args.length===2){
+        player={x:args[0],z:args[1]};
+      }else if(name==="setTime"&&args.length===1){
+        const time=String(args[0]).toLowerCase();
+        night=time==="night";
+        if(!["day","night"].includes(time))throw new Error("setTime() accepts \"day\" or \"night\".");
+      }else if(name==="setZoom"&&args.length===1){
+        zoom=Math.max(260,Math.min(700,args[0]));
+      }else if(name==="addBuilding"&&args.length===6){
+        nextBuildings.push({x:args[0],z:args[1],w:args[2],h:args[3],d:args[4],c:args[5]});
+      }else if(name==="addCrystal"&&args.length===2){
+        nextCoins.push({x:args[0],z:args[1]});
+      }else{
+        throw new Error(`Unsupported command: ${line}`);
+      }
+      matched++;
+    }
+  }catch(error){
+    $("worldCodeStatus").textContent=error.message;
+    return;
+  }
+  world.buildings=nextBuildings;
+  world.coins=nextCoins;
+  world.player=player;
+  world.night=night;
+  world.distance=zoom;
+  world.collected.clear();
+  world.yaw=-0.75;
+  world.pitch=0.52;
+  $("worldZoom").value=String(zoom);
+  $("worldTime").textContent=night?"Night":"Day";
+  $("worldPosition").textContent=`X ${player.x} · Z ${player.z}`;
+  localStorage.setItem("gpa_world_code",code);
+  $("worldCodeStatus").textContent=`World applied! ${nextBuildings.length} buildings and ${nextCoins.length} crystals were built.`;
+}
+
+$("applyWorldCode").onclick=applyWorldCode;
+$("loadWorldExample").onclick=()=>{
+  $("worldCodeEditor").value=worldExample;
+  localStorage.setItem("gpa_world_code",worldExample);
+  applyWorldCode();
+};
+$("clearWorldCode").onclick=()=>{
+  $("worldCodeEditor").value="";
+  localStorage.removeItem("gpa_world_code");
+  world.buildings=[];world.coins=[];world.collected.clear();
+  world.player={x:0,z:0};world.night=false;world.distance=460;
+  $("worldZoom").value="460";$("worldTime").textContent="Day";$("worldPosition").textContent="X 0 · Z 0";
+  $("worldCodeStatus").textContent="Code cleared. Add commands, then apply your world.";
+};
+
 function normalize(v){
   const length=Math.hypot(v.x,v.y,v.z)||1;
   return {x:v.x/length,y:v.y/length,z:v.z/length};
@@ -935,7 +1058,7 @@ $("freeDownloadBtn").onclick=()=>{
 };
 
 
-const dataKeys = ["gpa_completed", "gpa_notes", "gpa_answers", "gpa_free_code", "gpa_movement_code"];
+const dataKeys = ["gpa_completed", "gpa_notes", "gpa_answers", "gpa_free_code", "gpa_movement_code", "gpa_world_code"];
 const dataStatus = (message) => { const el=document.getElementById("dataStatus"); if(el){el.textContent=message;clearTimeout(el._timer);el._timer=setTimeout(()=>{el.textContent="";},5000);} };
 // Local backup tools work on GitHub Pages and in a downloaded HTML copy.
 function exportAcademyData(){
@@ -980,6 +1103,9 @@ if(localStorage.getItem("gpa_free_code")!==null) $("freeEditor").value=localStor
 if(localStorage.getItem("gpa_movement_code")!==null) $("moveCodeEditor").value=localStorage.getItem("gpa_movement_code");
 $("freeEditor").addEventListener("input",()=>localStorage.setItem("gpa_free_code",$("freeEditor").value));
 $("moveCodeEditor").addEventListener("input",()=>localStorage.setItem("gpa_movement_code",$("moveCodeEditor").value));
+const savedWorldCode=localStorage.getItem("gpa_world_code");
+$("worldCodeEditor").value=savedWorldCode!==null?savedWorldCode:worldExample;
+applyWorldCode();
 
 let installPrompt = null;
 window.addEventListener("beforeinstallprompt", event=>{
