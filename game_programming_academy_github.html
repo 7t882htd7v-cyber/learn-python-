@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Game Programming Academy - Interactive</title>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<style>
+:root{--bg:#0b1220;--panel:#121e31;--panel2:#1a2a43;--text:#edf4ff;--muted:#a9bad1;--accent:#64c7ff;--green:#55d6a0;--border:#2b3d58}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif}
+header{padding:22px clamp(16px,4vw,48px);background:linear-gradient(120deg,#142a47,#102033);border-bottom:1px solid var(--border)}
+header h1{margin:0;font-size:clamp(1.4rem,3vw,2.2rem)}
+header p{margin:6px 0 0;color:var(--muted)}
+.shell{display:grid;grid-template-columns:290px minmax(0,1fr);gap:18px;max-width:1500px;margin:auto;padding:18px}
+.sidebar,.main{background:var(--panel);border:1px solid var(--border);border-radius:16px}
+.sidebar{padding:14px;height:calc(100vh - 145px);position:sticky;top:14px;overflow:auto}
+.sidebar h2{font-size:1rem;margin:6px 4px 12px}
+#search{width:100%;padding:11px;border-radius:9px;border:1px solid var(--border);background:#0b1628;color:var(--text);margin-bottom:12px}
+.track-title{color:var(--accent);font-size:.78rem;font-weight:800;text-transform:uppercase;letter-spacing:.07em;margin:16px 5px 6px}
+.lesson-btn{display:block;width:100%;text-align:left;padding:10px;border:0;border-radius:8px;background:transparent;color:var(--muted);cursor:pointer;margin:2px 0;font-size:.92rem}
+.lesson-btn:hover,.lesson-btn.active{background:var(--panel2);color:white}
+.lesson-btn.done::after{content:" ✓";color:var(--green);font-weight:bold}
+.main{padding:clamp(16px,3vw,30px);min-height:70vh}
+.topline{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+.pill{font-size:.78rem;padding:5px 10px;border-radius:99px;background:#173c54;color:#a9e3ff}
+.progress-wrap{min-width:190px;color:var(--muted);font-size:.8rem}
+progress{width:100%;height:9px;accent-color:var(--green)}
+h2#lessonTitle{font-size:clamp(1.5rem,3vw,2.2rem);margin:18px 0 8px}
+#lessonBody{color:#d2deed;line-height:1.75;white-space:pre-line;font-size:1rem}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--border);margin-top:24px}
+.tab{border:0;background:transparent;color:var(--muted);padding:11px 14px;cursor:pointer;border-bottom:2px solid transparent}
+.tab.active{color:var(--accent);border-color:var(--accent)}
+.tab-panel{display:none;padding-top:16px}
+.tab-panel.active{display:block}
+pre{white-space:pre;overflow:auto;background:#07101d;color:#d9edff;padding:18px;border-radius:12px;border:1px solid var(--border);line-height:1.55;font-size:.9rem}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin:10px 0}
+button.action,.nav button{border:1px solid var(--border);background:#1b3553;color:white;padding:10px 14px;border-radius:9px;cursor:pointer;font-weight:650}
+button.action.primary{background:#176c9e;border-color:#2589bd}
+button:hover{filter:brightness(1.15)}
+.challenge{background:#10263a;border:1px solid #25506b;border-radius:12px;padding:16px;margin:12px 0}
+.challenge h3{margin:0 0 8px;color:#8edbff}
+.hint{color:#c2d1e2;margin-top:12px}
+textarea{width:100%;min-height:130px;resize:vertical;background:#07101d;color:#e6f2ff;border:1px solid var(--border);border-radius:10px;padding:12px;font: .92rem ui-monospace,monospace}
+.nav{display:flex;justify-content:space-between;gap:10px;margin-top:24px;flex-wrap:wrap}
+.nav button:disabled{opacity:.35;cursor:not-allowed}
+.runner{background:#0a1727;border:1px solid var(--border);border-radius:13px;padding:16px;margin:16px 0}.runner textarea{min-height:230px;font: .9rem ui-monospace,monospace}.output{white-space:pre-wrap;background:#050b13;border:1px solid var(--border);border-radius:10px;padding:13px;min-height:72px;color:#b8f5d5;font: .9rem ui-monospace,monospace}.walk{background:#10263a;border:1px solid #25506b;border-radius:13px;padding:16px;margin:16px 0}.walk-line{background:#07101d;border:1px solid var(--border);border-radius:9px;padding:12px;min-height:48px;font: .9rem ui-monospace,monospace;white-space:pre-wrap}.walk-controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.walk-progress{color:var(--muted);font-size:.85rem;margin-top:8px}.welcome{background:linear-gradient(120deg,#17334e,#15243a);border:1px solid var(--border);border-radius:13px;padding:16px;margin:14px 0}
+.small{font-size:.85rem;color:var(--muted)}
+.account-bar{display:flex;gap:10px;align-items:center;justify-content:flex-end;flex-wrap:wrap;margin-top:14px}
+.account-card{max-width:1500px;margin:14px auto 0;padding:0 18px}
+.account-panel{background:#10263a;border:1px solid var(--border);border-radius:13px;padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;align-items:end}
+.account-panel[hidden]{display:none}
+.account-panel label{display:block;color:var(--muted);font-size:.82rem;margin-bottom:5px}
+.account-panel input{width:100%;padding:10px;border-radius:8px;border:1px solid var(--border);background:#07101d;color:var(--text)}
+.account-status{grid-column:1/-1;color:#b9e5ff;font-size:.88rem;white-space:pre-wrap}
+.account-help{grid-column:1/-1;background:#07101d;padding:12px;border-radius:9px;color:var(--muted);font-size:.84rem;line-height:1.5}
+footer{text-align:center;color:var(--muted);padding:18px;font-size:.82rem}
+@media(max-width:800px){.shell{grid-template-columns:1fr}.sidebar{height:auto;position:static;max-height:300px}.main{min-height:unset}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎮 Game Programming Academy</h1>
+  <p>Learn to build 2D and 3D games with Python — one lesson at a time.</p>
+  <div class="account-bar">
+    <span id="signedInLabel" class="small">Not signed in · progress stays on this device</span>
+    <button class="action primary" id="accountToggle">👤 Create account / Sign in</button>
+    <button class="action" id="signOutBtn" hidden>Sign out</button>
+    <button class="action" id="exportDataBtn" type="button">⬇️ Export my data</button>
+    <button class="action" id="importDataBtn" type="button">⬆️ Import my data</button>
+    <input id="importDataFile" type="file" accept="application/json,.json" hidden>
+  </div>
+  <p class="small" style="max-width:1500px;margin:8px auto 0;padding:0 18px">Your progress saves automatically in this browser. Use Export to back it up or move it to another device, then Import it there.</p>
+</header>
+<section class="account-card">
+  <div class="account-panel" id="accountPanel" hidden>
+    <div><label for="accountName">Username (for new email accounts)</label><input id="accountName" autocomplete="nickname" placeholder="Your username"></div>
+    <div><label for="accountEmail">Email address</label><input id="accountEmail" type="email" autocomplete="email" placeholder="you@example.com"></div>
+    <div><label for="accountPassword">Password</label><input id="accountPassword" type="password" autocomplete="new-password" placeholder="At least 6 characters"></div>
+    <div class="actions" style="margin:0;align-self:end">
+      <button class="action primary" id="createAccountBtn">Create account</button>
+      <button class="action" id="emailSignInBtn">Sign in</button>
+      <button class="action" id="googleSignInBtn">🌐 Continue with Google</button>
+    </div>
+    <div class="account-status" id="accountStatus" role="status">Choose Google sign-in, or create/sign in with email and password.</div>
+    <div class="account-help"><strong>One-time setup needed for real accounts:</strong> this website uses Firebase Authentication and Cloud Firestore so accounts work across devices. In your Firebase project, enable Email/Password and Google under Authentication → Sign-in method, create a Firestore database with the owner-only security rules below, and paste your Firebase web app configuration into the <code>firebaseConfig</code> object near the bottom of this HTML file. Until that is configured, the account buttons will explain what is missing; your existing local lessons and progress continue to work. Never share your Firebase service-account private key.<br><br><strong>Firestore security rules:</strong> in Firebase Console → Firestore Database → Rules, use rules that only allow each signed-in user to access their own document:<pre style="white-space:pre-wrap;margin:8px 0;padding:10px;background:#101c2c;border-radius:8px;color:#d9edff">rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId} {
+      allow read, write: if request.auth != null &amp;&amp; request.auth.uid == userId;
+    }
+  }
+}</pre></div>
+  </div>
+</section>
+<div class="shell">
+  <aside class="sidebar">
+    <h2>📚 Course lessons</h2>
+    <input id="search" type="search" placeholder="Search lessons..." aria-label="Search lessons">
+    <button class="action primary" id="openFreeRunner" style="width:100%;margin:4px 0 12px">⚡ Run Python (Free Mode)</button>
+    <div id="lessonList"></div>
+    <div class="welcome">
+      <strong>Learning path</strong>
+      <p class="small">Start with Python basics, then learn Pygame for 2D and Ursina for 3D.</p>
+      <p class="small">Install tools on your computer to run the Python examples.</p>
+    </div>
+  </aside>
+  <main class="main">
+    <div id="courseWorkspace">
+    <div class="topline">
+      <span class="pill" id="lessonMeta">Beginner course</span>
+      <div class="progress-wrap">
+        <div id="progressLabel">0 of 18 lessons complete</div>
+        <progress id="progressBar" value="0" max="18"></progress>
+      </div>
+    </div>
+    <h2 id="lessonTitle">Welcome to Game Programming Academy</h2>
+    <div id="lessonBody">Choose a lesson from the course menu to begin.</div>
+    <section id="movementTutorial" class="walk" hidden>
+      <h3>🕹️ 2D Movement Tutorial</h3>
+      <p>Move the blue player using <strong>W A S D</strong>, the arrow keys, or the buttons. Watch the X and Y values change.</p>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center">
+        <canvas id="moveCanvas" width="480" height="300" style="width:100%;max-width:480px;background:#07101d;border:1px solid var(--border);border-radius:10px"></canvas>
+        <div style="display:grid;grid-template-columns:repeat(3,48px);gap:5px">
+          <span></span><button type="button" class="action move-key" data-move="up">↑</button><span></span>
+          <button type="button" class="action move-key" data-move="left">←</button><button type="button" class="action move-key" data-move="down">↓</button><button type="button" class="action move-key" data-move="right">→</button>
+        </div>
+      </div>
+      <p id="movePosition" class="small">Player position: X 220, Y 130</p>
+      <div class="welcome"><strong>How the movement code works</strong>
+        <ol>
+          <li><code>player = pygame.Rect(380, 280, 40, 40)</code> creates the player and sets its starting position and size.</li>
+          <li><code>keys = pygame.key.get_pressed()</code> checks which keyboard keys are being held.</li>
+          <li><code>player.x -= speed</code> moves left; <code>player.x += speed</code> moves right.</li>
+          <li><code>player.y -= speed</code> moves up; <code>player.y += speed</code> moves down. On the screen, Y increases downward.</li>
+          <li><code>player.clamp_ip(screen.get_rect())</code> keeps the player inside the game window.</li>
+        </ol>
+        <p class="small">X controls left and right. Y controls up and down. Speed controls how far the player moves each frame.</p>
+      </div>
+      <button type="button" class="action" id="moveReset">Reset player position</button>
+      <div class="runner" style="margin-top:16px">
+        <h3>⌨️ Write your movement code and use it in the game</h3>
+        <p class="small">Edit this Python-style movement code, then choose <strong>Apply code to game</strong>. The preview will use the speed and movement directions found in your code. Then move the player with WASD or the arrow buttons above.</p>
+        <textarea id="moveCodeEditor" spellcheck="false" aria-label="2D movement Python code">speed = 5
+
+# Move the player left and right
+if keys[pygame.K_a]:
+    player.x -= speed
+if keys[pygame.K_d]:
+    player.x += speed
+
+# Move the player up and down
+if keys[pygame.K_w]:
+    player.y -= speed
+if keys[pygame.K_s]:
+    player.y += speed</textarea>
+        <div class="actions">
+          <button type="button" class="action primary" id="applyMoveCode">▶ Apply code to game</button>
+          <button type="button" class="action" id="resetMoveCode">Reset movement code</button>
+        </div>
+        <p class="small" id="moveCodeStatus" aria-live="polite">Default movement code is ready. Apply it to control the player.</p>
+        <p class="small">This connects the movement rules in your code to the practice game. It is a learning preview, not a full Pygame window; download the lesson's Python file to run a complete Pygame project on your computer.</p>
+      </div>
+    </section>
+    <div class="tabs">
+      <button class="tab active" data-tab="example">💻 Code example</button>
+      <button class="tab" data-tab="challenge">🧩 Challenge</button>
+      <button class="tab" data-tab="notes">📝 My notes</button>
+    </div>
+    <section class="tab-panel active" id="example">
+      <p class="small">Edit the example, then run supported Python code directly in this website. You can also download it to run on your computer.</p>
+      <pre><code id="codeBlock"></code></pre>
+      <div class="actions">
+        <button class="action primary" id="copyBtn">Copy code</button>
+        <button class="action" id="downloadBtn">Download example .py</button>
+      </div>
+      <section class="runner">
+        <h3>▶ Python code playground</h3>
+        <p class="small">Change the code below and press Run. The first run downloads the Python engine, so it needs an internet connection.</p>
+        <textarea id="editor" spellcheck="false" aria-label="Python code editor"></textarea>
+        <div class="actions"><button class="action primary" id="runBtn">▶ Run my code</button><button class="action" id="resetEditorBtn">Reset to lesson code</button></div>
+        <div class="small" id="runnerStatus">Ready when you are.</div>
+        <pre class="output" id="output" aria-live="polite">Your program's output will appear here.</pre>
+        <p class="small">Browser runner supports standard Python lessons. Pygame windows and Ursina 3D scenes need to run on your computer; use the download button and install the library shown in the lesson.</p>
+      </section>
+      <section class="walk">
+        <h3>🎬 Visual code walkthrough</h3>
+        <p class="small">A step-by-step animated lesson that highlights each line and explains what it does. Use it with the reading lesson above.</p>
+        <div class="walk-line" id="walkLine">Choose a lesson to start the walkthrough.</div>
+        <p id="walkExplanation">Press Next step to explore the code line by line.</p>
+        <div class="walk-controls"><button class="action" id="walkPrev">← Back</button><button class="action primary" id="walkNext">Next step →</button><button class="action" id="walkRead">🔊 Read explanation</button><button class="action" id="walkStop">Stop voice</button></div>
+        <div class="walk-progress" id="walkProgress">Step 0</div>
+      </section>
+      <div class="welcome">
+        <strong>How to run examples</strong>
+        <p class="small">For 2D lessons, install Pygame with <code>python -m pip install pygame</code>. For 3D lessons, install Ursina with <code>python -m pip install ursina</code>. The HTML academy teaches the code; Python game libraries run separately on your computer.</p>
+      </div>
+    </section>
+    <section class="tab-panel" id="challenge">
+      <div class="challenge">
+        <h3>Your challenge</h3>
+        <p id="challengeText"></p>
+        <button class="action" id="hintBtn">Show hint</button>
+        <p class="hint" id="hintText" hidden></p>
+      </div>
+      <label for="answerBox"><strong>Try writing your solution here:</strong></label>
+      <textarea id="answerBox" placeholder="Write or plan your answer here..."></textarea>
+      <p class="small">Your notes are saved in this browser on this device.</p>
+    </section>
+    <section class="tab-panel" id="notes">
+      <h3>Your learning notes</h3>
+      <p class="small">Write down what you learned, questions you have, or changes you want to try.</p>
+      <textarea id="notesBox" placeholder="My notes for this lesson..."></textarea>
+    </section>
+    <div class="nav">
+      <button id="prevBtn">← Previous lesson</button>
+      <button class="action primary" id="completeBtn">Mark lesson complete ✓</button>
+      <button id="nextBtn">Next lesson →</button>
+    </div>
+    </div><!-- end courseWorkspace -->
+    <section id="freeRunnerWorkspace" class="runner" hidden>
+      <div class="topline">
+        <div>
+          <span class="pill">Independent workspace</span>
+          <h2 style="margin:12px 0 4px">⚡ Free Python Runner</h2>
+          <p class="small">Write or paste any standard Python code here. You do not need to follow a lesson. Press Run to execute it and see the result below.</p>
+        </div>
+        <button class="action" id="backToCourse">← Back to Academy</button>
+      </div>
+      <label for="freeEditor"><strong>Your Python code</strong></label>
+      <textarea id="freeEditor" spellcheck="false" aria-label="Independent Python code editor" style="min-height:340px" placeholder="# Write your own Python code here.
+# To control the 2D player, create movement code using speed and player.x / player.y.
+# Example patterns are explained in the Player Movement lesson."></textarea>
+      <div class="actions">
+        <button class="action primary" id="freeRunBtn">▶ Run code</button>
+        <button class="action" id="freeApplyMovementBtn">🕹️ Use this code in the 2D movement game</button>
+        <button class="action" id="freeClearBtn">Clear editor</button>
+        <button class="action" id="freeExampleBtn">Load example</button>
+        <button class="action" id="freeDownloadBtn">Download .py</button>
+        <button class="action" id="freeClearOutputBtn">Clear output</button>
+      </div>
+      <div class="small" id="freeRunnerStatus">Ready. The Python engine loads when you run code for the first time.</div>
+      <h3>Output</h3>
+      <pre class="output" id="freeOutput" aria-live="polite">Your program's output will appear here.</pre>
+      <div class="welcome">
+        <strong>What can run here?</strong>
+        <p class="small">Standard Python code can run in this browser, including variables, loops, functions, calculations, and text output. Code that opens desktop windows or uses Pygame/Ursina graphics must be downloaded and run with Python on your computer. This runner needs an internet connection the first time it loads its Python engine.</p>
+      </div>
+    </section>
+  </main>
+</div>
+<footer>Game Programming Academy • Built as a single HTML file • Keep experimenting and keep making games!</footer>
+<script>
+const lessons = [{"track": "Getting Started", "title": "Welcome to Game Programming", "level": "Beginner", "body": "Learn the difference between 2D and 3D games and the tools used in this course. 2D games use flat coordinates and sprites. 3D games use models, a camera, lights, and a three-dimensional world. Python is the programming language; Pygame is a popular 2D library and Ursina is a beginner-friendly 3D engine.", "code": "print(\"Welcome to Game Programming Academy!\")\nprint(\"Today I am learning to make games.\")", "challenge": "Change the messages so the program welcomes a player to a game you invent.", "hint": "Edit the words inside the quotation marks."}, {"track": "Getting Started", "title": "Python Variables and Data Types", "level": "Beginner", "body": "Variables store information. A string stores text, an integer stores a whole number, a float stores a decimal number, and a Boolean stores True or False. Variables help you track a player's name, health, score, speed, and inventory.", "code": "player_name = \"Hero\"\nhealth = 100\nspeed = 4.5\nhas_key = False\n\nprint(player_name)\nprint(\"Health:\", health)\nprint(\"Speed:\", speed)\nprint(\"Has key:\", has_key)", "challenge": "Add a variable named score with a starting value of 0. Print it.", "hint": "Use score = 0, then print(score)."}, {"track": "Getting Started", "title": "If Statements and Decisions", "level": "Beginner", "body": "An if statement lets a program make decisions. Games use conditions to check if a player is alive, has collected a key, has enough points, or has reached the exit. Use else for what should happen when the condition is false.", "code": "health = 100\nhas_key = True\n\nif health > 0:\n    print(\"You are still alive!\")\nelse:\n    print(\"Game Over!\")\n\nif has_key:\n    print(\"The door opens!\")\nelse:\n    print(\"You need a key.\")", "challenge": "Change has_key to False and predict what the program will print.", "hint": "A Boolean variable can be either True or False."}, {"track": "Getting Started", "title": "Loops", "level": "Beginner", "body": "Loops repeat instructions. A for loop is useful when you know how many times to repeat something. A while loop repeats while a condition remains true. Game loops update the game many times per second so the screen, movement, and events keep working.", "code": "for number in range(5):\n    print(\"Enemy number\", number)\n\nlives = 3\nwhile lives > 0:\n    print(\"You have\", lives, \"lives left\")\n    lives -= 1", "challenge": "Change range(5) to range(10). How many enemies are printed?", "hint": "range(10) repeats for ten values, starting at zero."}, {"track": "Getting Started", "title": "Functions", "level": "Beginner", "body": "A function is a reusable group of instructions. Functions keep code organized. In games, you might create functions for starting a level, moving an enemy, collecting a coin, or showing a game-over screen.", "code": "def start_game():\n    print(\"Welcome!\")\n    print(\"Loading level 1...\")\n\ndef collect_coin():\n    print(\"Coin collected!\")\n\nstart_game()\ncollect_coin()", "challenge": "Create a function named game_over that prints Game Over!, then call it.", "hint": "Start with def game_over(): and indent the print statement."}, {"track": "2D Games with Pygame", "title": "Install Pygame and Create a Window", "level": "Beginner", "body": "Pygame provides tools for drawing, sound, keyboard input, and 2D game loops. Install it in a terminal with: python -m pip install pygame. Save the example as first_2d_game.py and run it with Python. The event loop checks for actions such as closing the window.", "code": "import pygame\n\npygame.init()\nscreen = pygame.display.set_mode((800, 600))\npygame.display.set_caption(\"My First 2D Game\")\nclock = pygame.time.Clock()\nrunning = True\n\nwhile running:\n    for event in pygame.event.get():\n        if event.type == pygame.QUIT:\n            running = False\n\n    screen.fill((30, 30, 45))\n    pygame.display.flip()\n    clock.tick(60)\n\npygame.quit()", "challenge": "Change the window title and background color.", "hint": "The title is inside set_caption(). The background color is the three numbers in screen.fill()."}, {"track": "2D Games with Pygame", "title": "Coordinates and Drawing Shapes", "level": "Beginner", "body": "A 2D screen uses x and y coordinates. X increases to the right. Y increases downward. The top-left corner is (0, 0). Pygame can draw rectangles, circles, and lines. Colors use red, green, and blue values from 0 to 255.", "code": "import pygame\npygame.init()\nscreen = pygame.display.set_mode((800, 600))\nclock = pygame.time.Clock()\nrunning = True\n\nwhile running:\n    for event in pygame.event.get():\n        if event.type == pygame.QUIT:\n            running = False\n    screen.fill((25, 25, 35))\n    pygame.draw.rect(screen, (40, 220, 90), (100, 150, 60, 60))\n    pygame.draw.circle(screen, (255, 220, 40), (350, 180), 30)\n    pygame.display.flip()\n    clock.tick(60)\npygame.quit()", "challenge": "Draw a blue circle in a different position. Try changing its size.", "hint": "The circle call uses (x, y) for its center and the last number for its radius."}, {"track": "2D Games with Pygame", "title": "Player Movement", "level": "Beginner", "body": "pygame.key.get_pressed() checks which keys are held down. Changing a rectangle's x or y position moves it. WASD and arrow keys are common movement controls. Keep the player inside the window with clamp_ip().", "code": "import pygame\npygame.init()\nscreen = pygame.display.set_mode((800, 600))\nclock = pygame.time.Clock()\nplayer = pygame.Rect(380, 280, 40, 40)\nspeed = 5\nrunning = True\n\nwhile running:\n    for event in pygame.event.get():\n        if event.type == pygame.QUIT:\n            running = False\n    keys = pygame.key.get_pressed()\n    if keys[pygame.K_w] or keys[pygame.K_UP]: player.y -= speed\n    if keys[pygame.K_s] or keys[pygame.K_DOWN]: player.y += speed\n    if keys[pygame.K_a] or keys[pygame.K_LEFT]: player.x -= speed\n    if keys[pygame.K_d] or keys[pygame.K_RIGHT]: player.x += speed\n    player.clamp_ip(screen.get_rect())\n    screen.fill((25, 25, 35))\n    pygame.draw.rect(screen, (50, 200, 255), player)\n    pygame.display.flip()\n    clock.tick(60)\npygame.quit()", "challenge": "Change the player's speed. Try making it faster and slower.", "hint": "The speed variable controls how many pixels the player moves each frame."}, {"track": "2D Games with Pygame", "title": "Collision Detection and Collectibles", "level": "Beginner", "body": "Collision detection checks whether objects touch or overlap. Pygame rectangles have a colliderect() method. It returns True when two rectangles overlap. Use it for coins, enemies, doors, and walls.", "code": "import pygame\npygame.init()\nscreen = pygame.display.set_mode((700, 450))\nplayer = pygame.Rect(60, 180, 40, 40)\ncoin = pygame.Rect(400, 180, 25, 25)\nclock = pygame.time.Clock()\nrunning = True\ncollected = False\n\nwhile running:\n    for event in pygame.event.get():\n        if event.type == pygame.QUIT: running = False\n    keys = pygame.key.get_pressed()\n    if keys[pygame.K_RIGHT]: player.x += 4\n    if keys[pygame.K_LEFT]: player.x -= 4\n    if keys[pygame.K_UP]: player.y -= 4\n    if keys[pygame.K_DOWN]: player.y += 4\n    if player.colliderect(coin): collected = True\n    screen.fill((25, 25, 35))\n    pygame.draw.rect(screen, (50, 180, 255), player)\n    if not collected: pygame.draw.ellipse(screen, (255, 220, 40), coin)\n    pygame.display.flip()\n    clock.tick(60)\npygame.quit()", "challenge": "Add a second coin at a different position.", "hint": "Create another pygame.Rect and check player.colliderect() against it."}, {"track": "2D Games with Pygame", "title": "Gravity and Jumping", "level": "Intermediate", "body": "A simple platformer uses velocity and gravity. Gravity increases downward velocity each frame. A jump gives the player an upward velocity. When the player lands on the floor, reset vertical velocity to zero. This is a simplified learning example, not a complete physics engine.", "code": "import pygame\npygame.init()\nscreen = pygame.display.set_mode((800, 500))\nclock = pygame.time.Clock()\nplayer = pygame.Rect(100, 350, 40, 50)\nfloor = pygame.Rect(0, 420, 800, 80)\nvelocity_y = 0\ngravity = 0.6\njump_power = -12\non_ground = False\nrunning = True\n\nwhile running:\n    for event in pygame.event.get():\n        if event.type == pygame.QUIT: running = False\n        if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE and on_ground:\n            velocity_y = jump_power\n            on_ground = False\n    velocity_y += gravity\n    player.y += int(velocity_y)\n    if player.colliderect(floor) and velocity_y >= 0:\n        player.bottom = floor.top\n        velocity_y = 0\n        on_ground = True\n    screen.fill((130, 190, 240))\n    pygame.draw.rect(screen, (50, 180, 70), floor)\n    pygame.draw.rect(screen, (230, 70, 70), player)\n    pygame.display.flip()\n    clock.tick(60)\npygame.quit()", "challenge": "Try changing gravity and jump_power. What happens if gravity is stronger?", "hint": "A more negative jump_power launches the player upward faster."}, {"track": "2D Games with Pygame", "title": "Sprites, Images, and Animation", "level": "Intermediate", "body": "A sprite is a 2D image used for a character or object. Put player.png in the same folder as your Python file. convert_alpha() keeps transparent parts. Animation often works by switching between several images over time. Sprite sheets hold multiple frames in one image.", "code": "import pygame\npygame.init()\nscreen = pygame.display.set_mode((800, 500))\nplayer_image = pygame.image.load(\"player.png\").convert_alpha()\nplayer_image = pygame.transform.scale(player_image, (64, 64))\nplayer_rect = player_image.get_rect(topleft=(100, 100))\nrunning = True\nclock = pygame.time.Clock()\n\nwhile running:\n    for event in pygame.event.get():\n        if event.type == pygame.QUIT: running = False\n    screen.fill((35, 35, 50))\n    screen.blit(player_image, player_rect)\n    pygame.display.flip()\n    clock.tick(60)\npygame.quit()", "challenge": "Find or draw a small transparent PNG character and load it as player.png.", "hint": "The file name and capitalization must match exactly."}, {"track": "3D Games with Ursina", "title": "Install Ursina and Create a 3D Window", "level": "Beginner", "body": "Ursina is a Python game engine designed to make simple 3D projects approachable. Install it with: python -m pip install ursina. Save the example as first_3d_game.py and run it. In 3D, X is left/right, Y is up/down, and Z is forward/backward.", "code": "from ursina import *\n\napp = Ursina()\n\nground = Entity(model=\"plane\", scale=20, color=color.green, collider=\"box\")\ncube = Entity(model=\"cube\", color=color.azure, position=(0, 1, 0), collider=\"box\")\n\nEditorCamera()\napp.run()", "challenge": "Change the cube's color and position. Try changing its scale.", "hint": "position uses (x, y, z). scale can be one number or a tuple."}, {"track": "3D Games with Ursina", "title": "3D Objects and Positions", "level": "Beginner", "body": "A 3D object has an x, y, and z position. Ursina can create built-in models such as cube, sphere, and plane. An Entity is a game object. Its properties can include position, scale, color, model, rotation, and collider.", "code": "from ursina import *\napp = Ursina()\nEntity(model=\"plane\", scale=12, color=color.green)\nEntity(model=\"cube\", position=(-2, 1, 0), color=color.red)\nEntity(model=\"sphere\", position=(2, 1, 0), color=color.orange)\nEntity(model=\"cube\", position=(0, 1.5, 3), scale=(1, 3, 1), color=color.blue)\nEditorCamera()\napp.run()", "challenge": "Add another sphere at a new position.", "hint": "Create another Entity with model='sphere' and a different position."}, {"track": "3D Games with Ursina", "title": "3D Player Movement", "level": "Intermediate", "body": "Ursina calls update() repeatedly while the game runs. held_keys checks which keys are held. time.dt is the time since the previous frame. Multiplying movement by time.dt helps keep movement consistent across different frame rates.", "code": "from ursina import *\napp = Ursina()\nEntity(model=\"plane\", scale=20, color=color.green)\nplayer = Entity(model=\"cube\", y=1, color=color.azure, collider=\"box\")\n\ndef update():\n    speed = 5 * time.dt\n    if held_keys[\"w\"]: player.z += speed\n    if held_keys[\"s\"]: player.z -= speed\n    if held_keys[\"a\"]: player.x -= speed\n    if held_keys[\"d\"]: player.x += speed\n\nEditorCamera()\napp.run()", "challenge": "Change the movement speed and add a key to move the player in another direction.", "hint": "Add another if held_keys[...] condition and change player.x or player.z."}, {"track": "3D Games with Ursina", "title": "Camera and Lighting", "level": "Intermediate", "body": "The camera controls what the player sees. It can be above a character, behind a car, or in first person. Lighting helps objects look visible and gives a scene depth. EditorCamera() is useful while building a scene; finished games often control the camera with game code.", "code": "from ursina import *\napp = Ursina()\nEntity(model=\"plane\", scale=20, color=color.gray)\nEntity(model=\"cube\", position=(0, 1, 0), color=color.orange)\nDirectionalLight().look_at(Vec3(1, -1, -1))\nAmbientLight(color=color.rgba(100, 100, 100, 0.2))\ncamera.position = (0, 5, -12)\ncamera.look_at(Vec3(0, 0, 0))\napp.run()", "challenge": "Move the camera to a different position and make it look at the cube.", "hint": "Change camera.position and the Vec3 passed to camera.look_at()."}, {"track": "3D Games with Ursina", "title": "Collisions in 3D", "level": "Intermediate", "body": "A collider describes the area used to detect contact with another object. Ursina supports collider types such as box and sphere. A collider is not always the same shape as the visible model. Box colliders are a useful starting point for walls, floors, and pickups.", "code": "from ursina import *\napp = Ursina()\nplayer = Entity(model=\"cube\", y=1, color=color.azure, collider=\"box\")\nwall = Entity(model=\"cube\", position=(0, 1, 3), scale=(4, 2, 1), color=color.red, collider=\"box\")\n\ndef update():\n    player.x += (held_keys[\"d\"] - held_keys[\"a\"]) * 4 * time.dt\n    player.z += (held_keys[\"w\"] - held_keys[\"s\"]) * 4 * time.dt\n    hit = player.intersects()\n    if hit.hit:\n        print(\"The player touched an object!\")\n\nEditorCamera()\napp.run()", "challenge": "Add another wall with a box collider.", "hint": "Make another Entity and give it collider='box'."}, {"track": "3D Games with Ursina", "title": "Build a Small 3D World", "level": "Intermediate", "body": "A game world is made from many objects arranged together. Start with a floor, walls, obstacles, and pickups. For larger worlds, developers often create assets in a 3D modeling tool and import them into the engine. Keep your first world small and test it often.", "code": "from ursina import *\napp = Ursina()\nEntity(model=\"plane\", scale=30, color=color.rgb(80, 150, 80))\nfor x, z in [(-5, 3), (0, 6), (5, 2), (4, -5)]:\n    Entity(model=\"cube\", position=(x, 2, z), scale=(3, 4, 3),\n           color=color.rgb(130, 130, 150), collider=\"box\")\nplayer = Entity(model=\"cube\", y=1, color=color.azure, collider=\"box\")\nEditorCamera()\napp.run()", "challenge": "Add three more buildings at different coordinates.", "hint": "Add more (x, z) pairs to the list in the for loop."}, {"track": "Game Design and Projects", "title": "Plan a Game Before Coding", "level": "All levels", "body": "Before writing lots of code, make a small game plan. Decide the player's goal, controls, challenge, win condition, lose condition, levels, art, and sounds. Keep the first version small. A tiny finished game teaches more than a huge unfinished project.", "code": "# Example mini game plan\ngame_title = \"Key Hunt\"\nplayer_goal = \"Find the key and reach the exit\"\ncontrols = \"WASD to move\"\nchallenge = \"Avoid the roaming enemy\"\nwin_condition = \"Touch the exit while holding the key\"\nlose_condition = \"Enemy catches the player\"\n\nprint(game_title, \"-\", player_goal)", "challenge": "Write a plan for a game you would like to make.", "hint": "Start with one player, one goal, one challenge, and one level."}, {"track": "Game Design and Projects", "title": "Project: Build a 2D Coin Collector", "level": "Project", "body": "Build a small Pygame game with a player that moves with WASD, at least five coins, collision detection, a score display, and a win message when every coin is collected. Build it in steps: window, player, one coin, collision, score, more coins, win condition.", "code": "# Useful Pygame score example:\nfont = pygame.font.Font(None, 36)\nscore_text = font.render(f\"Score: {score}\", True, (255, 255, 255))\nscreen.blit(score_text, (20, 20))", "challenge": "Build Coin Collector one feature at a time. Test after every feature.", "hint": "Use a list of coin rectangles and remove a coin when the player touches it."}, {"track": "Game Design and Projects", "title": "Project: Build a 3D Maze", "level": "Project", "body": "Build a small Ursina game with a floor, player object, maze walls, movement, a key or collectible, an exit area, and a win message. Start with a floor, then add a player with a collider, walls with colliders, movement, collectible, and exit.", "code": "from ursina import *\nwall = Entity(\n    model=\"cube\",\n    position=(2, 1, 4),\n    scale=(4, 2, 1),\n    color=color.gray,\n    collider=\"box\"\n)", "challenge": "Build a maze with at least four walls and a clear exit.", "hint": "Place walls at different x and z positions. Give every wall a collider."}];
+const completed = new Set(JSON.parse(localStorage.getItem("gpa_completed") || "[]"));
+let current = 0;
+const notes = JSON.parse(localStorage.getItem("gpa_notes") || "{}");
+const answers = JSON.parse(localStorage.getItem("gpa_answers") || "{}");
+const groups = [...new Set(lessons.map(l => l.track))];
+const $ = id => document.getElementById(id);
+
+function renderList(filter="") {
+  const list = $("lessonList");
+  list.innerHTML = "";
+  groups.forEach(group => {
+    const matching = lessons.map((l,i)=>({...l,i})).filter(l=>l.track===group &&
+      (l.title.toLowerCase().includes(filter) || l.track.toLowerCase().includes(filter) || l.body.toLowerCase().includes(filter)));
+    if (!matching.length) return;
+    const heading = document.createElement("div");
+    heading.className = "track-title";
+    heading.textContent = group;
+    list.appendChild(heading);
+    matching.forEach(l => {
+      const b = document.createElement("button");
+      b.className = "lesson-btn" + (l.i===current?" active":"") + (completed.has(l.i)?" done":"");
+      b.textContent = `${l.i+1}. ${l.title}`;
+      b.onclick = () => showLesson(l.i);
+      list.appendChild(b);
+    });
+  });
+}
+function updateProgress() {
+  $("progressLabel").textContent = `${completed.size} of ${lessons.length} lessons complete`;
+  $("progressBar").max = lessons.length;
+  $("progressBar").value = completed.size;
+}
+function showLesson(index) {
+  current = Math.max(0, Math.min(index, lessons.length-1));
+  const l = lessons[current];
+  $("lessonMeta").textContent = `${l.track} • ${l.level} • Lesson ${current+1} of ${lessons.length}`;
+  $("lessonTitle").textContent = l.title;
+  $("lessonBody").textContent = l.body;
+  $("movementTutorial").hidden = l.title !== "Player Movement";
+  if (l.title === "Player Movement") drawMovementDemo();
+  $("codeBlock").textContent = l.code;
+  resetEditor();
+  startWalk();
+  $("challengeText").textContent = l.challenge;
+  $("hintText").textContent = l.hint;
+  $("hintText").hidden = true;
+  $("hintBtn").textContent = "Show hint";
+  $("answerBox").value = answers[current] || "";
+  $("notesBox").value = notes[current] || "";
+  $("completeBtn").textContent = completed.has(current) ? "Completed ✓" : "Mark lesson complete ✓";
+  $("prevBtn").disabled = current===0;
+  $("nextBtn").disabled = current===lessons.length-1;
+  renderList($("search").value.trim().toLowerCase());
+  updateProgress();
+  document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active",t.dataset.tab==="example"));
+  document.querySelectorAll(".tab-panel").forEach(p=>p.classList.toggle("active",p.id==="example"));
+}
+document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click",()=>{
+  document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active",t===tab));
+  document.querySelectorAll(".tab-panel").forEach(p=>p.classList.toggle("active",p.id===tab.dataset.tab));
+}));
+$("search").addEventListener("input", e=>renderList(e.target.value.trim().toLowerCase()));
+$("prevBtn").onclick=()=>showLesson(current-1);
+$("nextBtn").onclick=()=>showLesson(current+1);
+$("completeBtn").onclick=()=>{
+  completed.add(current);
+  localStorage.setItem("gpa_completed",JSON.stringify([...completed]));
+  showLesson(current);
+};
+$("hintBtn").onclick=()=>{
+  $("hintText").hidden=!$("hintText").hidden;
+  $("hintBtn").textContent=$("hintText").hidden?"Show hint":"Hide hint";
+};
+$("answerBox").addEventListener("input",e=>{
+  answers[current]=e.target.value;
+  localStorage.setItem("gpa_answers",JSON.stringify(answers));
+});
+$("notesBox").addEventListener("input",e=>{
+  notes[current]=e.target.value;
+  localStorage.setItem("gpa_notes",JSON.stringify(notes));
+});
+$("copyBtn").onclick=async()=>{
+  const text=$("codeBlock").textContent;
+  try { await navigator.clipboard.writeText(text); $("copyBtn").textContent="Copied!"; }
+  catch { $("copyBtn").textContent="Select code to copy"; }
+  setTimeout(()=>$("copyBtn").textContent="Copy code",1600);
+};
+$("downloadBtn").onclick=()=>{
+  const blob=new Blob([lessons[current].code],{type:"text/x-python"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;a.download="game_lesson_example.py";a.click();
+  URL.revokeObjectURL(url);
+};
+
+// Interactive 2D movement teaching demo. The player's controls are driven by
+// the movement rules the learner applies in the Python-style code editor.
+let demoX = 220, demoY = 130;
+let demoSpeed = 10;
+let demoDirections = {left:true,right:true,up:true,down:true};
+const defaultMoveCode = `speed = 5
+
+# Move the player left and right
+if keys[pygame.K_a]:
+    player.x -= speed
+if keys[pygame.K_d]:
+    player.x += speed
+
+# Move the player up and down
+if keys[pygame.K_w]:
+    player.y -= speed
+if keys[pygame.K_s]:
+    player.y += speed`;
+function drawMovementDemo(){
+  const canvas=$("moveCanvas"); if(!canvas) return;
+  const ctx=canvas.getContext("2d");
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.strokeStyle="#29445d"; ctx.lineWidth=1;
+  for(let x=0;x<=canvas.width;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,canvas.height);ctx.stroke();}
+  for(let y=0;y<=canvas.height;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(canvas.width,y);ctx.stroke();}
+  ctx.fillStyle="#36bdf5"; ctx.fillRect(demoX,demoY,40,40);
+  ctx.fillStyle="#e6f2ff"; ctx.font="14px sans-serif"; ctx.fillText("PLAYER",demoX-2,demoY-8);
+  $("movePosition").textContent=`Player position: X ${demoX}, Y ${demoY} • Speed: ${demoSpeed} pixels`;
+}
+function moveDemo(direction){
+  if(!demoDirections[direction]) return;
+  if(direction==="left") demoX-=demoSpeed;
+  if(direction==="right") demoX+=demoSpeed;
+  if(direction==="up") demoY-=demoSpeed;
+  if(direction==="down") demoY+=demoSpeed;
+  demoX=Math.max(0,Math.min(440,demoX));
+  demoY=Math.max(0,Math.min(260,demoY));
+  drawMovementDemo();
+}
+function applyMovementCode(){
+  const code=$("moveCodeEditor").value;
+  const speedMatch=code.match(/^\s*speed\s*=\s*(\d+(?:\.\d+)?)\s*$/m);
+  if(!speedMatch){$("moveCodeStatus").textContent="I couldn't find a speed number. Add a line like: speed = 5";return;}
+  const speed=Number(speedMatch[1]);
+  if(!Number.isFinite(speed)||speed<=0||speed>40){$("moveCodeStatus").textContent="Choose a speed from 1 to 40 so the player stays controllable.";return;}
+  const rules={
+    left:/player\.x\s*-\s*=\s*speed/.test(code),
+    right:/player\.x\s*\+=\s*speed/.test(code),
+    up:/player\.y\s*-\s*=\s*speed/.test(code),
+    down:/player\.y\s*\+=\s*speed/.test(code)
+  };
+  if(!Object.values(rules).some(Boolean)){$("moveCodeStatus").textContent="I couldn't find movement rules. Use lines like player.x += speed and player.y -= speed.";return;}
+  demoSpeed=Math.max(1,Math.round(speed*2));
+  demoDirections=rules;
+  $("moveCodeStatus").textContent=`Code applied! Preview speed: ${demoSpeed} pixels per move. Enabled: ${Object.keys(rules).filter(k=>rules[k]).join(", ")||"no directions"}.`;
+  drawMovementDemo();
+}
+document.querySelectorAll(".move-key").forEach(b=>b.addEventListener("click",()=>moveDemo(b.dataset.move)));
+$("moveReset").onclick=()=>{demoX=220;demoY=130;drawMovementDemo();};
+$("applyMoveCode").onclick=applyMovementCode;
+$("resetMoveCode").onclick=()=>{$("moveCodeEditor").value=defaultMoveCode;applyMovementCode();};
+document.addEventListener("keydown",e=>{
+  if($("movementTutorial").hidden || ["INPUT","TEXTAREA"].includes(document.activeElement.tagName)) return;
+  const map={w:"up",ArrowUp:"up",s:"down",ArrowDown:"down",a:"left",ArrowLeft:"left",d:"right",ArrowRight:"right"};
+  const dir=map[e.key];
+  if(dir){e.preventDefault();moveDemo(dir);}
+});
+
+let pyodidePromise = null;
+let walkIndex = 0;
+let walkLines = [];
+function getPyodide(){
+  if(!pyodidePromise){
+    if(typeof loadPyodide !== "function") return Promise.reject(new Error("Python engine could not load. Check your internet connection and refresh."));
+    pyodidePromise = loadPyodide();
+  }
+  return pyodidePromise;
+}
+function resetEditor(){ $("editor").value = lessons[current].code; $("output").textContent = "Your program's output will appear here."; }
+function drawWalk(){
+  const total=walkLines.length;
+  if(!total){$("walkLine").textContent="No code lines yet.";return;}
+  if(walkIndex<0)walkIndex=0;
+  if(walkIndex>=total)walkIndex=total-1;
+  const line=walkLines[walkIndex];
+  $("walkLine").textContent=line.trim() ? line : "(blank line — separates sections of code)";
+  let explanation;
+  if(!line.trim()) explanation="This blank line separates parts of the program, making the code easier to read.";
+  else if(line.trim().startsWith("#")) explanation="This is a comment. Python ignores it; it is a note for people reading the code.";
+  else if(line.includes("print(")) explanation="print() displays information in the output area so you can see what your program is doing.";
+  else if(line.includes("import ")) explanation="This imports a module or game library so your program can use its features.";
+  else if(line.includes("for ") || line.includes("while ")) explanation="This starts a loop. The indented instructions underneath it are repeated.";
+  else if(line.trim().startsWith("if ") || line.trim().startsWith("elif ") || line.trim().startsWith("else")) explanation="This is a decision. Python checks a condition and chooses which indented instructions to run.";
+  else if(line.includes("def ")) explanation="This defines a function: a named set of instructions that can be called when needed.";
+  else if(line.includes("=") && !line.includes("==")) explanation="This assigns a value to a variable. The variable stores information the game can use later.";
+  else if(line.trim().startsWith("app.run") || line.includes("pygame.display")) explanation="This line helps start or update the game window or game engine.";
+  else explanation="Python runs this instruction in order. Look at the names and symbols, then try changing one value in the editor.";
+  $("walkExplanation").textContent=explanation;
+  $("walkProgress").textContent=`Step ${walkIndex+1} of ${total}`;
+  $("walkPrev").disabled=walkIndex===0;
+  $("walkNext").textContent=walkIndex===total-1?"Restart walkthrough ↻":"Next step →";
+}
+function startWalk(){walkLines=lessons[current].code.split("\n");walkIndex=0;drawWalk();}
+$("runBtn").onclick=async()=>{
+  const code=$("editor").value;
+  if(/(^|\n)\s*(import|from)\s+(pygame|ursina)\b/.test(code)){
+    $("output").textContent="This lesson uses a graphical game library (Pygame or Ursina). The browser playground cannot open those game windows. Download the .py file, install the library, and run it on your computer.";
+    $("runnerStatus").textContent="This example needs desktop Python.";return;
+  }
+  $("runBtn").disabled=true;$("runnerStatus").textContent="Starting Python…";$("output").textContent="";
+  try{
+    const py=await getPyodide();
+    py.setStdout({batched:s=>{$("output").textContent += s + "\n";}});
+    py.setStderr({batched:s=>{$("output").textContent += "ERROR: " + s + "\n";}});
+    await py.runPythonAsync(code);
+    if(!$("output").textContent.trim()) $("output").textContent="Program finished with no printed output.";
+    $("runnerStatus").textContent="Finished running! Try changing something and run it again.";
+  }catch(err){$("output").textContent=String(err);$("runnerStatus").textContent="Your code has an error. Read the message and try fixing it.";}
+  finally{$("runBtn").disabled=false;}
+};
+$("resetEditorBtn").onclick=resetEditor;
+$("walkPrev").onclick=()=>{walkIndex--;drawWalk();};
+$("walkNext").onclick=()=>{walkIndex=walkIndex===walkLines.length-1?0:walkIndex+1;drawWalk();};
+$("walkRead").onclick=()=>{if(!('speechSynthesis' in window)){ $("runnerStatus").textContent="Voice reading is not supported in this browser.";return;} speechSynthesis.cancel();const u=new SpeechSynthesisUtterance($("walkExplanation").textContent);speechSynthesis.speak(u);};
+$("walkStop").onclick=()=>{if('speechSynthesis' in window)speechSynthesis.cancel();};
+
+
+// Independent Python workspace: separate from the lesson editor and lesson progress.
+const freeStarter = "";
+function showFreeRunner(){ $("courseWorkspace").hidden=true; $("freeRunnerWorkspace").hidden=false; $("openFreeRunner").textContent="⚡ Free Python Mode (open)"; }
+function showCourse(){ $("freeRunnerWorkspace").hidden=true; $("courseWorkspace").hidden=false; $("openFreeRunner").textContent="⚡ Run Python (Free Mode)"; }
+$("openFreeRunner").onclick=showFreeRunner;
+$("backToCourse").onclick=showCourse;
+$("freeApplyMovementBtn").onclick=()=>{
+  const code=$("freeEditor").value;
+  if(!code.trim()){
+    $("freeRunnerStatus").textContent="The game will not move until you write the Python code yourself. Add a speed variable and player.x / player.y movement rules first.";
+    return;
+  }
+  const speedMatch=code.match(/^\s*speed\s*=\s*(\d+(?:\.\d+)?)\s*$/m);
+  const hasMovement=/player\.x\s*(?:\+=|-=)\s*speed/.test(code) || /player\.y\s*(?:\+=|-=)\s*speed/.test(code);
+  if(!speedMatch || !hasMovement){
+    $("freeRunnerStatus").textContent="Not ready yet! Write your own movement code: a line like speed = 5 and at least one rule such as player.x += speed or player.y -= speed. Then try again.";
+    return;
+  }
+  // Only the learner's own compatible movement code is transferred to the game.
+  $("moveCodeEditor").value=code;
+  showCourse();
+  const movementIndex=lessons.findIndex(lesson=>lesson.title==="Player Movement");
+  if(movementIndex>=0) showLesson(movementIndex);
+  applyMovementCode();
+  $("movementTutorial").scrollIntoView({behavior:"smooth",block:"start"});
+  $("freeRunnerStatus").textContent="Your code was accepted and sent to the 2D movement game. The player can now use the movement directions you programmed.";
+};
+$("freeRunBtn").onclick=async()=>{
+  const code=$("freeEditor").value;
+  $("freeRunBtn").disabled=true; $("freeRunnerStatus").textContent="Starting Python…"; $("freeOutput").textContent="";
+  try{
+    const py=await getPyodide();
+    py.setStdout({batched:s=>{$("freeOutput").textContent += s + "\n";}});
+    py.setStderr({batched:s=>{$("freeOutput").textContent += "ERROR: " + s + "\n";}});
+    await py.runPythonAsync(code);
+    if(!$("freeOutput").textContent.trim()) $("freeOutput").textContent="Program finished with no printed output.";
+    $("freeRunnerStatus").textContent="Finished running! You can edit the code and run it again.";
+  }catch(err){$("freeOutput").textContent=String(err);$("freeRunnerStatus").textContent="Python reported an error. Check the message above.";}
+  finally{$("freeRunBtn").disabled=false;}
+};
+$("freeClearBtn").onclick=()=>{$("freeEditor").value="";$("freeEditor").focus();};
+$("freeExampleBtn").onclick=()=>{$("freeEditor").value=freeStarter;$("freeRunnerStatus").textContent="Example loaded. Press Run code to try it.";};
+$("freeClearOutputBtn").onclick=()=>{$("freeOutput").textContent="Output cleared.";};
+$("freeDownloadBtn").onclick=()=>{
+  const blob=new Blob([$("freeEditor").value],{type:"text/x-python"});
+  const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="my_python_code.py";a.click();URL.revokeObjectURL(url);
+};
+
+
+// Firebase account system. Add your project's public web-app config below.
+// Firebase web config is designed to be public; secure data with the Firestore rules shown in the setup panel.
+const firebaseConfig = {
+  apiKey: "PASTE_YOUR_FIREBASE_API_KEY",
+  authDomain: "PASTE_YOUR_PROJECT_ID.firebaseapp.com",
+  projectId: "PASTE_YOUR_PROJECT_ID",
+  appId: "PASTE_YOUR_FIREBASE_APP_ID"
+};
+let firebaseReady = false, firebaseAuth = null, firebaseDb = null, signedInUser = null, cloudSaveTimer = null, hadSignedInUser = false;
+const accountKeys = ["gpa_completed", "gpa_notes", "gpa_answers", "gpa_free_code", "gpa_movement_code"];
+const accountStatus = (message) => { const el=document.getElementById("accountStatus"); if(el) el.textContent=message; };
+function firebaseConfigured(){return firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("PASTE_") && firebaseConfig.projectId && !firebaseConfig.projectId.startsWith("PASTE_") && firebaseConfig.appId && !firebaseConfig.appId.startsWith("PASTE_");}
+function localAccountData(){const data={}; for(const key of accountKeys){data[key]=localStorage.getItem(key);} return data;}
+function applyAccountData(data){if(!data)return; for(const key of accountKeys){if(Object.prototype.hasOwnProperty.call(data,key)){if(data[key]===null)localStorage.removeItem(key);else localStorage.setItem(key,data[key]);}}}
+async function saveAccountData(){if(!signedInUser || !firebaseDb)return; try{await firebaseDb.collection("users").doc(signedInUser.uid).set({username:signedInUser.displayName||signedInUser.email||"Player",email:signedInUser.email||"",data:localAccountData(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});}catch(e){accountStatus("Signed in, but cloud save failed: "+e.message);}}
+function scheduleCloudSave(){if(!signedInUser)return; clearTimeout(cloudSaveTimer); cloudSaveTimer=setTimeout(saveAccountData,700);}
+async function prepareForAccountSwitch(){if(signedInUser&&firebaseAuth){await saveAccountData();await firebaseAuth.signOut();}}
+function updateAccountUI(user){signedInUser=user||null;const label=document.getElementById("signedInLabel"),out=document.getElementById("signOutBtn"),toggle=document.getElementById("accountToggle");if(user){label.textContent="Signed in as "+(user.displayName||user.email);out.hidden=false;toggle.textContent="👤 Account";}else{label.textContent="Not signed in · progress stays on this device";out.hidden=true;toggle.textContent="👤 Create account / Sign in";}}
+function initializeFirebaseAccounts(){
+  if(!firebaseConfigured()){accountStatus("Account service is not connected yet. Add your Firebase web configuration in firebaseConfig to enable account creation and Google sign-in.");return;}
+  try{if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);firebaseAuth=firebase.auth();firebaseDb=firebase.firestore();firebaseReady=true;
+    firebaseAuth.onAuthStateChanged(async user=>{updateAccountUI(user);if(!user){if(hadSignedInUser){for(const key of accountKeys)localStorage.removeItem(key);hadSignedInUser=false;}return;}hadSignedInUser=true;try{const ref=firebaseDb.collection("users").doc(user.uid);const snap=await ref.get();if(snap.exists&&snap.data().data){applyAccountData(snap.data().data);accountStatus("Welcome back! Your saved lessons, notes, and code have been synced.");}else{await saveAccountData();accountStatus("Account ready! Your current progress has been saved to this account.");}renderList();updateProgress();}catch(e){accountStatus("Signed in, but data sync failed: "+e.message);}});
+  }catch(e){accountStatus("Firebase could not start: "+e.message);}
+}
+document.getElementById("accountToggle").onclick=()=>{const panel=document.getElementById("accountPanel");panel.hidden=!panel.hidden;};
+document.getElementById("createAccountBtn").onclick=async()=>{if(!firebaseReady){accountStatus("Set up Firebase first using the instructions below. No password is stored by this website.");return;}const name=document.getElementById("accountName").value.trim(),email=document.getElementById("accountEmail").value.trim(),password=document.getElementById("accountPassword").value;if(!name||!email||password.length<6){accountStatus("Enter a username, a valid email, and a password with at least 6 characters.");return;}try{await prepareForAccountSwitch();const cred=await firebaseAuth.createUserWithEmailAndPassword(email,password);await cred.user.updateProfile({displayName:name});await saveAccountData();updateAccountUI(cred.user);accountStatus("Account created! Your academy data is now connected to this account.");}catch(e){accountStatus(e.message);}};
+document.getElementById("emailSignInBtn").onclick=async()=>{if(!firebaseReady){accountStatus("Set up Firebase first using the instructions below.");return;}try{await prepareForAccountSwitch();await firebaseAuth.signInWithEmailAndPassword(document.getElementById("accountEmail").value.trim(),document.getElementById("accountPassword").value);accountStatus("Signing in and syncing your data…");}catch(e){accountStatus(e.message);}};
+document.getElementById("googleSignInBtn").onclick=async()=>{if(!firebaseReady){accountStatus("Set up Firebase first using the instructions below.");return;}try{await prepareForAccountSwitch();const provider=new firebase.auth.GoogleAuthProvider();await firebaseAuth.signInWithPopup(provider);accountStatus("Google sign-in complete. Syncing your academy data…");}catch(e){accountStatus(e.message);}};
+document.getElementById("signOutBtn").onclick=async()=>{if(firebaseAuth){await saveAccountData();await firebaseAuth.signOut();accountStatus("Signed out. Your cloud data remains saved to your account.");}};
+// Existing academy saves still use local storage; mirror those changes to the signed-in account.
+const originalSetItem=Storage.prototype.setItem;
+Storage.prototype.setItem=function(key,value){originalSetItem.call(this,key,value);if(this===localStorage&&accountKeys.includes(key))scheduleCloudSave();};
+// Local backup tools: work on GitHub Pages and in a downloaded HTML copy, with no Firebase required.
+function exportAcademyData(){
+  const data={};
+  for(const key of accountKeys) data[key]=localStorage.getItem(key);
+  const backup={app:"Game Programming Academy",formatVersion:1,exportedAt:new Date().toISOString(),data};
+  const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;a.download="game-programming-academy-backup.json";
+  document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+  accountStatus("Backup downloaded. Keep the JSON file somewhere safe; you can import it on another device.");
+}
+function importAcademyData(file){
+  if(!file)return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    try{
+      const backup=JSON.parse(String(reader.result||""));
+      if(backup.app!=="Game Programming Academy" || !backup.data || typeof backup.data!=="object") throw new Error("This does not look like a Game Programming Academy backup.");
+      if(!confirm("Import this backup? It will replace the saved progress, notes, and code in this browser.")) return;
+      for(const key of accountKeys){
+        if(Object.prototype.hasOwnProperty.call(backup.data,key)){
+          const value=backup.data[key];
+          if(value===null)localStorage.removeItem(key);
+          else if(typeof value==="string")localStorage.setItem(key,value);
+        }
+      }
+      alert("Your academy data has been restored. The page will reload now.");
+      location.reload();
+    }catch(error){accountStatus("Could not import backup: "+error.message);}
+  };
+  reader.onerror=()=>accountStatus("Could not read that backup file.");
+  reader.readAsText(file);
+}
+$("exportDataBtn").addEventListener("click",exportAcademyData);
+$("importDataBtn").addEventListener("click",()=>$("importDataFile").click());
+$("importDataFile").addEventListener("change",event=>{importAcademyData(event.target.files[0]);event.target.value="";});
+
+initializeFirebaseAccounts();
+// Keep the independent editor and movement code in the account's saved workspace too.
+if(localStorage.getItem("gpa_free_code")!==null) $("freeEditor").value=localStorage.getItem("gpa_free_code");
+if(localStorage.getItem("gpa_movement_code")!==null) $("moveCodeEditor").value=localStorage.getItem("gpa_movement_code");
+$("freeEditor").addEventListener("input",()=>localStorage.setItem("gpa_free_code",$("freeEditor").value));
+$("moveCodeEditor").addEventListener("input",()=>localStorage.setItem("gpa_movement_code",$("moveCodeEditor").value));
+
+showLesson(0);
+</script>
+</body>
+</html>
