@@ -162,6 +162,7 @@ footer{text-align:center;color:#7f89a8;padding:22px;font-size:.82rem}
   <div class="data-bar">
     <span class="small">Progress is saved automatically on this device</span>
     <button class="action install-btn" id="installAppBtn" type="button">⬇️ Install app</button>
+    <button class="action" id="resetProgressBtn" type="button">Reset progress</button>
     <button class="action" id="exportDataBtn" type="button">⬇️ Export backup</button>
     <button class="action" id="importDataBtn" type="button">⬆️ Import backup</button>
     <input id="importDataFile" type="file" accept="application/json,.json" hidden>
@@ -1097,6 +1098,13 @@ function importAcademyData(file){
 $("exportDataBtn").addEventListener("click",exportAcademyData);
 $("importDataBtn").addEventListener("click",()=>$("importDataFile").click());
 $("importDataFile").addEventListener("change",event=>{importAcademyData(event.target.files[0]);event.target.value="";});
+$("resetProgressBtn").addEventListener("click",()=>{
+  if(!confirm("Reset all lesson checkmarks? Your notes and code will stay saved.")) return;
+  completed.clear();
+  localStorage.removeItem("gpa_completed");
+  showLesson(current);
+  dataStatus("All lesson checkmarks have been reset.");
+});
 
 // Keep independent editor and movement code in local browser storage.
 if(localStorage.getItem("gpa_free_code")!==null) $("freeEditor").value=localStorage.getItem("gpa_free_code");
