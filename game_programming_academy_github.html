@@ -108,6 +108,8 @@ textarea{width:100%;min-height:130px;resize:vertical;background:rgba(7,10,22,.78
 .simulator-toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:16px;border-bottom:1px solid var(--border)}
 .simulator-toolbar h2{margin:0;font-size:1.25rem}
 .simulator-stage{position:relative;height:500px;background:linear-gradient(180deg,#15224b 0%,#10162c 70%,#090c18 100%);overflow:hidden}
+.simulator-stage.empty-world{background:transparent}
+.simulator-stage.empty-world .world-hud,.simulator-stage.empty-world .simulator-controls{display:none}
 #worldCanvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 #worldCanvas.dragging{cursor:grabbing}
 .world-hud{position:absolute;left:14px;top:14px;display:flex;gap:7px;flex-wrap:wrap;pointer-events:none}
@@ -634,21 +636,15 @@ $("openFreeRunner").onclick=showFreeRunner;
 $("backToCourse").onclick=showCourse;
 
 const world = {
+  hasCode:false,
   player:{x:0,z:0},
   yaw:-0.75,
   pitch:0.52,
   distance:460,
   night:false,
   collected:new Set(),
-  coins:[
-    {x:-7,z:-4},{x:7,z:-5},{x:5,z:7},{x:-6,z:6}
-  ],
-  buildings:[
-    {x:-5,z:-6,w:3,h:4,d:3,c:"#8b5cf6"},
-    {x:6,z:-7,w:4,h:5,d:3,c:"#22d3ee"},
-    {x:-8,z:5,w:3,h:3,d:4,c:"#ef5da8"},
-    {x:8,z:6,w:3,h:6,d:3,c:"#f59e0b"}
-  ]
+  coins:[],
+  buildings:[]
 };
 let worldFrame=null, worldDragging=false, worldLastX=0, worldLastY=0;
 
@@ -684,7 +680,7 @@ function resizeWorldCanvas(){
 }
 
 function worldMove(direction,amount=0.55){
-  if($("simulatorWorkspace").hidden)return;
+  if($("simulatorWorkspace").hidden||!world.hasCode)return;
   const forward={x:-Math.sin(world.yaw),z:-Math.cos(world.yaw)};
   const right={x:Math.cos(world.yaw),z:-Math.sin(world.yaw)};
   let dx=0,dz=0;
@@ -718,7 +714,7 @@ document.querySelectorAll("[data-world-move]").forEach(button=>{
 });
 
 document.addEventListener("keydown",event=>{
-  if($("simulatorWorkspace").hidden||["INPUT","TEXTAREA"].includes(document.activeElement.tagName))return;
+  if($("simulatorWorkspace").hidden||!world.hasCode||["INPUT","TEXTAREA"].includes(document.activeElement.tagName))return;
   const map={
     w:"forward",ArrowUp:"forward",s:"back",ArrowDown:"back",
     a:"left",ArrowLeft:"left",d:"right",ArrowRight:"right"
@@ -732,6 +728,7 @@ document.addEventListener("keydown",event=>{
 
 const worldCanvas=$("worldCanvas");
 worldCanvas.addEventListener("pointerdown",event=>{
+  if(!world.hasCode)return;
   worldDragging=true;
   worldLastX=event.clientX;
   worldLastY=event.clientY;
@@ -739,7 +736,7 @@ worldCanvas.addEventListener("pointerdown",event=>{
   worldCanvas.setPointerCapture(event.pointerId);
 });
 worldCanvas.addEventListener("pointermove",event=>{
-  if(!worldDragging)return;
+  if(!worldDragging||!world.hasCode)return;
   world.yaw+=(event.clientX-worldLastX)*0.008;
   world.pitch=Math.max(0.15,Math.min(1.05,world.pitch+(worldLastY-event.clientY)*0.006));
   worldLastX=event.clientX;
@@ -748,14 +745,16 @@ worldCanvas.addEventListener("pointermove",event=>{
 worldCanvas.addEventListener("pointerup",()=>{worldDragging=false;worldCanvas.classList.remove("dragging");});
 worldCanvas.addEventListener("pointercancel",()=>{worldDragging=false;worldCanvas.classList.remove("dragging");});
 worldCanvas.addEventListener("wheel",event=>{
+  if(!world.hasCode)return;
   event.preventDefault();
   world.distance=Math.max(260,Math.min(700,world.distance+event.deltaY*0.35));
   $("worldZoom").value=Math.round(world.distance);
 },{passive:false});
 $("worldZoom").addEventListener("input",event=>world.distance=Number(event.target.value));
-$("worldDayBtn").onclick=()=>{world.night=false;$("worldTime").textContent="Day";};
-$("worldNightBtn").onclick=()=>{world.night=true;$("worldTime").textContent="Night";};
+$("worldDayBtn").onclick=()=>{if(!world.hasCode)return;world.night=false;$("worldTime").textContent="Day";};
+$("worldNightBtn").onclick=()=>{if(!world.hasCode)return;world.night=true;$("worldTime").textContent="Night";};
 $("worldResetBtn").onclick=()=>{
+  if(!world.hasCode)return;
   world.player={x:0,z:0};world.yaw=-0.75;world.pitch=0.52;world.distance=460;world.night=false;
   world.collected.clear();$("worldZoom").value="460";$("worldTime").textContent="Day";
   $("worldPosition").textContent="X 0 · Z 0";
@@ -805,9 +804,31 @@ function worldArgValue(raw){
   return null;
 }
 
+function clearWorldState(){
+  world.hasCode=false;
+  world.buildings=[];
+  world.coins=[];
+  world.collected.clear();
+  world.player={x:0,z:0};
+  world.night=false;
+  world.distance=460;
+  worldDragging=false;
+  worldCanvas.classList.remove("dragging");
+  $("simulatorStage").classList.add("empty-world");
+  $("worldZoom").value="460";
+  $("worldTime").textContent="Day";
+  $("worldPosition").textContent="X 0 · Z 0";
+}
+
 function applyWorldCode(){
   const code=$("worldCodeEditor").value;
   const lines=code.split("\n").map(line=>line.replace(/\/\/.*$/,"").trim()).filter(Boolean);
+  if(lines.length===0){
+    clearWorldState();
+    localStorage.removeItem("gpa_world_code");
+    $("worldCodeStatus").textContent="No code. The world is empty.";
+    return;
+  }
   const nextBuildings=[],nextCoins=[];
   let player={x:0,z:0},night=false,zoom=460,matched=0;
   try{
@@ -842,6 +863,7 @@ function applyWorldCode(){
   }
   world.buildings=nextBuildings;
   world.coins=nextCoins;
+  world.hasCode=true;
   world.player=player;
   world.night=night;
   world.distance=zoom;
@@ -851,6 +873,7 @@ function applyWorldCode(){
   $("worldZoom").value=String(zoom);
   $("worldTime").textContent=night?"Night":"Day";
   $("worldPosition").textContent=`X ${player.x} · Z ${player.z}`;
+  $("simulatorStage").classList.remove("empty-world");
   localStorage.setItem("gpa_world_code",code);
   $("worldCodeStatus").textContent=`World applied! ${nextBuildings.length} buildings and ${nextCoins.length} crystals were built.`;
 }
@@ -864,10 +887,8 @@ $("loadWorldExample").onclick=()=>{
 $("clearWorldCode").onclick=()=>{
   $("worldCodeEditor").value="";
   localStorage.removeItem("gpa_world_code");
-  world.buildings=[];world.coins=[];world.collected.clear();
-  world.player={x:0,z:0};world.night=false;world.distance=460;
-  $("worldZoom").value="460";$("worldTime").textContent="Day";$("worldPosition").textContent="X 0 · Z 0";
-  $("worldCodeStatus").textContent="Code cleared. Add commands, then apply your world.";
+  clearWorldState();
+  $("worldCodeStatus").textContent="Code cleared. The world is empty.";
 };
 
 function normalize(v){
@@ -900,6 +921,7 @@ function drawWorld(ctx,now){
   const h=Number(canvas.dataset.height||canvas.clientHeight);
   ctx.setTransform(ratio,0,0,ratio,0,0);
   ctx.clearRect(0,0,w,h);
+  if(!world.hasCode)return;
 
   const horizon=world.night?"#090c1f":"#81c9f5";
   const ground=world.night?"#11172d":"#4d7e62";
@@ -1112,7 +1134,7 @@ if(localStorage.getItem("gpa_movement_code")!==null) $("moveCodeEditor").value=l
 $("freeEditor").addEventListener("input",()=>localStorage.setItem("gpa_free_code",$("freeEditor").value));
 $("moveCodeEditor").addEventListener("input",()=>localStorage.setItem("gpa_movement_code",$("moveCodeEditor").value));
 const savedWorldCode=localStorage.getItem("gpa_world_code");
-$("worldCodeEditor").value=savedWorldCode!==null?savedWorldCode:worldExample;
+$("worldCodeEditor").value=savedWorldCode!==null?savedWorldCode:"";
 applyWorldCode();
 
 let installPrompt = null;
